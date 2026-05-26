@@ -1,0 +1,10 @@
+# Composite scoring weights — must sum to 1.00
+# Bump `scoring_version` whenever weights change so historical scores are preserved.
+scoring_version: "0.1.0"
+
+weights:
+  lot: 0.10
+  traffic: 0.25
+  demographics: 0.25
+  competition: 0.20
+  availability: 0.20

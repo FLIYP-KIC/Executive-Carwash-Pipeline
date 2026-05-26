@@ -1,0 +1,8 @@
+# JP Reglamento Conjunto zoning codes considered viable for express car wash.
+# Sourced from Section 4 of the spec.
+viable_zoning_codes:
+  - C-2  # Comercial Intermedio
+  - C-3  # Comercial General
+  - CT   # Comercial Turístico
+  - I-1  # Industrial Liviano
+  - I-L  # Industrial Liviano (alt code)

@@ -1,0 +1,19 @@
+{
+  "name": "@cw/config",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "yaml": "2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.16.10",
+    "typescript": "5.6.3"
+  }
+}
