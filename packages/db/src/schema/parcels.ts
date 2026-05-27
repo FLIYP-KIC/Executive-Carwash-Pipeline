@@ -24,8 +24,7 @@ export const parcels = pgTable(
     centroid: geometryPoint("centroid").notNull(),
     areaM2: numeric("area_m2", { precision: 12, scale: 2 }).notNull(),
     areaAcres: numeric("area_acres", { precision: 8, scale: 4 }).generatedAlwaysAs(
-      sql`(area_m2 / 4046.8564)`,
-      { mode: "stored" }
+      sql`(area_m2 / 4046.8564)`
     ),
     lotTier: text("lot_tier").notNull(),
     zoningCode: text("zoning_code").notNull(),
@@ -34,8 +33,7 @@ export const parcels = pgTable(
     ownerType: text("owner_type"),
     assessedValue: numeric("assessed_value", { precision: 14, scale: 2 }),
     assessedPerM2: numeric("assessed_per_m2", { precision: 10, scale: 2 }).generatedAlwaysAs(
-      sql`(assessed_value / NULLIF(area_m2, 0))`,
-      { mode: "stored" }
+      sql`(assessed_value / NULLIF(area_m2, 0))`
     ),
     taxStatus: text("tax_status"),
     addressStreet: text("address_street"),
