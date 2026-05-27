@@ -7,8 +7,8 @@ import {
   timestamp,
   index,
 } from "drizzle-orm/pg-core";
-import { geometryMultiPolygon } from "../postgis-types.js";
-import { municipios } from "./municipios.js";
+import { geometryMultiPolygon } from "../postgis-types";
+import { municipios } from "./municipios";
 
 export const censusBlockgroups = pgTable(
   "census_blockgroups",

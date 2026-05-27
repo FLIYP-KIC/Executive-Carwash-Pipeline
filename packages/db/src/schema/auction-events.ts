@@ -8,7 +8,7 @@ import {
   bigserial,
   index,
 } from "drizzle-orm/pg-core";
-import { parcels } from "./parcels.js";
+import { parcels } from "./parcels";
 
 export const auctionEvents = pgTable(
   "auction_events",

@@ -6,8 +6,8 @@ import {
   unique,
   index,
 } from "drizzle-orm/pg-core";
-import { parcels } from "./parcels.js";
-import { teamMembers } from "./team-members.js";
+import { parcels } from "./parcels";
+import { teamMembers } from "./team-members";
 
 export const ddStages = pgTable(
   "dd_stages",

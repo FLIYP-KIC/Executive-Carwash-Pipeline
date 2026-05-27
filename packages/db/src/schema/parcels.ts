@@ -10,8 +10,8 @@ import {
 import {
   geometryMultiPolygon,
   geometryPoint,
-} from "../postgis-types.js";
-import { municipios } from "./municipios.js";
+} from "../postgis-types";
+import { municipios } from "./municipios";
 
 export const parcels = pgTable(
   "parcels",

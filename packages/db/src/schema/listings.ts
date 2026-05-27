@@ -8,7 +8,7 @@ import {
   unique,
   index,
 } from "drizzle-orm/pg-core";
-import { parcels } from "./parcels.js";
+import { parcels } from "./parcels";
 
 export const listings = pgTable(
   "listings",

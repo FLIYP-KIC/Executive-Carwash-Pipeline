@@ -6,7 +6,7 @@ import {
   bigserial,
   unique,
 } from "drizzle-orm/pg-core";
-import { municipios } from "./municipios.js";
+import { municipios } from "./municipios";
 
 export const potSources = pgTable(
   "pot_sources",

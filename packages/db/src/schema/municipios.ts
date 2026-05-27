@@ -4,7 +4,7 @@ import {
   integer,
   index,
 } from "drizzle-orm/pg-core";
-import { geometryPoint, geometryPolygon } from "../postgis-types.js";
+import { geometryPoint, geometryPolygon } from "../postgis-types";
 
 export const municipios = pgTable(
   "municipios",

@@ -7,7 +7,7 @@ import {
   bigserial,
   index,
 } from "drizzle-orm/pg-core";
-import { geometryLineString } from "../postgis-types.js";
+import { geometryLineString } from "../postgis-types";
 
 export const trafficSegments = pgTable(
   "traffic_segments",

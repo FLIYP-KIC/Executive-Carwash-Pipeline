@@ -7,7 +7,7 @@ import {
   timestamp,
   primaryKey,
 } from "drizzle-orm/pg-core";
-import { municipios } from "./municipios.js";
+import { municipios } from "./municipios";
 
 export const municipioRollups = pgTable(
   "municipio_rollups",

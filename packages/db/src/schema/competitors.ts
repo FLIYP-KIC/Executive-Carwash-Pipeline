@@ -9,7 +9,7 @@ import {
   unique,
   index,
 } from "drizzle-orm/pg-core";
-import { geometryPoint } from "../postgis-types.js";
+import { geometryPoint } from "../postgis-types";
 
 export const competitors = pgTable(
   "competitors",

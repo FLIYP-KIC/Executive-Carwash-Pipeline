@@ -5,9 +5,9 @@ import {
   bigserial,
   bigint,
 } from "drizzle-orm/pg-core";
-import { geometryMultiPolygon } from "../postgis-types.js";
-import { municipios } from "./municipios.js";
-import { potSources } from "./pot-sources.js";
+import { geometryMultiPolygon } from "../postgis-types";
+import { municipios } from "./municipios";
+import { potSources } from "./pot-sources";
 
 export const potRules = pgTable("pot_rules", {
   id: bigserial("id", { mode: "bigint" }).primaryKey(),

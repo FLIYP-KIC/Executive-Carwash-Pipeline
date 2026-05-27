@@ -7,8 +7,8 @@ import {
   bigint,
   index,
 } from "drizzle-orm/pg-core";
-import { parcels } from "./parcels.js";
-import { scrapeRuns } from "./scrape-runs.js";
+import { parcels } from "./parcels";
+import { scrapeRuns } from "./scrape-runs";
 
 export const changeLog = pgTable(
   "change_log",
