@@ -1,8 +1,21 @@
-# JP Reglamento Conjunto zoning codes considered viable for express car wash.
-# Sourced from Section 4 of the spec.
+# PR JP Calificación codes viable for express car wash development.
+#
+# These are the *Calificación* codes used by the MIPR layer at
+# sige.pr.gov/server/rest/services/MIPR/Calificacion/MapServer/0 ,
+# NOT the legacy Reglamento Conjunto codes (C-2, C-3, etc.) referenced
+# in some earlier planning docs. Verified live on 2026-05-27 via the
+# distinct-values query against Dorado.
+#
+# Selection rationale:
+#   - C-I, C-T, C-L: explicitly commercial zonings (Intermedio / Turístico / Liviano)
+#   - I-L: light industrial — express car washes routinely site here
+#
+# Broader options we could consider:
+#   - I-E (Industria Especializada): possible but rare
+#   - R-C (Residencial Comercial): mixed-use, occasionally fits
+#   - ARD (Área Rural Desarrollada): too broad to include by default
 viable_zoning_codes:
-  - C-2  # Comercial Intermedio
-  - C-3  # Comercial General
-  - CT   # Comercial Turístico
-  - I-1  # Industrial Liviano
-  - I-L  # Industrial Liviano (alt code)
+  - C-I  # Comercial Intermedio
+  - C-T  # Comercial Turístico
+  - C-L  # Comercial Liviano
+  - I-L  # Industrial Liviano

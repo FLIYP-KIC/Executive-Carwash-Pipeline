@@ -5,6 +5,24 @@ import type {
 } from "@cw/db";
 import type { LotTier } from "@cw/types";
 
+/**
+ * MIPR Calificación property names (live verified 2026-05-27 against
+ * https://sige.pr.gov/server/rest/services/MIPR/Calificacion/MapServer/0 ).
+ * NOTE: `SHAPE.STArea()` has parens in its name and must be accessed
+ * via bracket notation.
+ */
+const F_CATASTRO = "num_catast";
+const F_MUNICIPIO = "municipio";
+const F_CALI = "cali";
+const F_AREA = "SHAPE.STArea()";
+
+export interface MiprAdapterInput {
+  /** Internal canonical code, e.g. "DORADO" */
+  code: string;
+  /** Exact MIPR label, e.g. "Dorado" or "Bayamón" */
+  miprName: string;
+}
+
 export interface MiprParcelRow {
   catastro: string;
   municipioCode: string;
@@ -71,19 +89,19 @@ export class MiprAdapter {
     private readonly viableZoningCodes: string[]
   ) {}
 
-  async fetchMunicipioParcels(municipioCode: string): Promise<MiprParcelRow[]> {
+  async fetchMunicipioParcels(input: MiprAdapterInput): Promise<MiprParcelRow[]> {
     const zoningClause = this.viableZoningCodes
       .map((z) => `'${z.replace(/'/g, "''")}'`)
       .join(",");
 
     const features = await this.client.queryAll({
-      where: `MUNICIPIO = '${municipioCode.replace(/'/g, "''")}' AND CALIFICACION IN (${zoningClause})`,
-      outFields: "CATASTRO,MUNICIPIO,CALIFICACION,AREA_M2",
+      where: `${F_MUNICIPIO} = '${input.miprName.replace(/'/g, "''")}' AND ${F_CALI} IN (${zoningClause})`,
+      outFields: `${F_CATASTRO},${F_MUNICIPIO},${F_CALI},${F_AREA}`,
     });
 
     const rows: MiprParcelRow[] = [];
     for (const f of features) {
-      const row = this.featureToRow(f, municipioCode);
+      const row = this.featureToRow(f, input.code);
       if (row) rows.push(row);
     }
     return rows;
@@ -94,9 +112,9 @@ export class MiprAdapter {
     municipioCode: string
   ): MiprParcelRow | null {
     const props = feature.properties;
-    const catastro = props.CATASTRO;
-    const zoning = props.CALIFICACION;
-    const areaRaw = props.AREA_M2;
+    const catastro = props[F_CATASTRO];
+    const zoning = props[F_CALI];
+    const areaRaw = props[F_AREA];
 
     if (typeof catastro !== "string" || typeof zoning !== "string") return null;
     if (typeof areaRaw !== "number" || areaRaw <= 0) return null;

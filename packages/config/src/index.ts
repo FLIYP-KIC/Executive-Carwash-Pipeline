@@ -11,6 +11,11 @@ export type PriorityTier = "P1" | "P2";
 export interface Municipio {
   code: string;
   name: string;
+  /**
+   * Exact label used by the JP MIPR Calificación layer. Use this in the
+   * WHERE clause when querying ArcGIS (e.g., "Bayamón", "San Juan").
+   */
+  mipr_name: string;
   fips_code: string;
   priority_tier: PriorityTier;
   centroid: [number, number];
@@ -48,3 +53,7 @@ export const scoringWeights: ScoringWeights = loadYaml<ScoringWeights>(
 
 export const p1Municipios = municipios.filter((m) => m.priority_tier === "P1");
 export const p2Municipios = municipios.filter((m) => m.priority_tier === "P2");
+
+export function getMunicipioByCode(code: string): Municipio | undefined {
+  return municipios.find((m) => m.code === code);
+}

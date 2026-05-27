@@ -2,7 +2,7 @@ import { task, logger } from "@trigger.dev/sdk/v3";
 import { inArray } from "drizzle-orm";
 import { db } from "@cw/db";
 import { parcels, changeLog } from "@cw/db/schema";
-import { viableZoningCodes } from "@cw/config";
+import { viableZoningCodes, getMunicipioByCode } from "@cw/config";
 import { ArcGISClient } from "../../adapters/arcgis-client";
 import { MiprAdapter, type MiprParcelRow } from "../../adapters/mipr-adapter";
 import { diffParcel } from "../../shared/change-log-differ";
@@ -31,10 +31,21 @@ export const scrapeMiprMunicipio = task({
       throw new Error("MIPR_LAYER_URL is not configured");
     }
 
+    const municipio = getMunicipioByCode(payload.municipioCode);
+    if (!municipio) {
+      throw new Error(
+        `Unknown municipio code '${payload.municipioCode}' — check packages/config/municipios.yaml`
+      );
+    }
+
     const adapter = new MiprAdapter(new ArcGISClient(baseUrl), viableZoningCodes);
-    const fresh = await adapter.fetchMunicipioParcels(payload.municipioCode);
+    const fresh = await adapter.fetchMunicipioParcels({
+      code: municipio.code,
+      miprName: municipio.mipr_name,
+    });
     logger.log(`MIPR returned ${fresh.length} viable parcels`, {
       municipioCode: payload.municipioCode,
+      miprName: municipio.mipr_name,
     });
 
     let added = 0;

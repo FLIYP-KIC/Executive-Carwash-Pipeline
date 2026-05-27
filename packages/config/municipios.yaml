@@ -1,9 +1,16 @@
 # 10 target municipios with FIPS codes, priority tier, centroids, and bbox.
 # Centroids and bboxes are approximate values for the municipio bounding box.
 # Coordinates use WGS84 (SRID 4326). [lon, lat].
+#
+# `mipr_name` is the exact label used by the JP MIPR Calificación layer at
+# https://sige.pr.gov/server/rest/services/MIPR/Calificacion/MapServer/0 .
+# We need this because MIPR stores names in mixed case with accents (e.g.,
+# "Bayamón", "Mayagüez", "San Juan") while our internal `code` uses ASCII
+# uppercase with underscores. The adapter queries by `mipr_name`.
 municipios:
   - code: CAROLINA
     name: Carolina
+    mipr_name: Carolina
     fips_code: "72031"
     priority_tier: P1
     centroid: [-65.9572, 18.3808]
@@ -12,6 +19,7 @@ municipios:
 
   - code: CAGUAS
     name: Caguas
+    mipr_name: Caguas
     fips_code: "72025"
     priority_tier: P1
     centroid: [-66.0356, 18.2342]
@@ -20,6 +28,7 @@ municipios:
 
   - code: DORADO
     name: Dorado
+    mipr_name: Dorado
     fips_code: "72051"
     priority_tier: P1
     centroid: [-66.2683, 18.4587]
@@ -28,6 +37,7 @@ municipios:
 
   - code: SAN_JUAN
     name: San Juan
+    mipr_name: San Juan
     fips_code: "72127"
     priority_tier: P2
     centroid: [-66.1057, 18.4655]
@@ -36,6 +46,7 @@ municipios:
 
   - code: BAYAMON
     name: Bayamón
+    mipr_name: Bayamón
     fips_code: "72021"
     priority_tier: P2
     centroid: [-66.1614, 18.3989]
@@ -44,6 +55,7 @@ municipios:
 
   - code: PONCE
     name: Ponce
+    mipr_name: Ponce
     fips_code: "72113"
     priority_tier: P2
     centroid: [-66.6140, 18.0111]
@@ -52,6 +64,7 @@ municipios:
 
   - code: ARECIBO
     name: Arecibo
+    mipr_name: Arecibo
     fips_code: "72013"
     priority_tier: P2
     centroid: [-66.7156, 18.4744]
@@ -60,6 +73,7 @@ municipios:
 
   - code: AGUADILLA
     name: Aguadilla
+    mipr_name: Aguadilla
     fips_code: "72005"
     priority_tier: P2
     centroid: [-67.1542, 18.4275]
@@ -68,6 +82,7 @@ municipios:
 
   - code: ISABELA
     name: Isabela
+    mipr_name: Isabela
     fips_code: "72071"
     priority_tier: P2
     centroid: [-67.0247, 18.5000]
@@ -76,6 +91,7 @@ municipios:
 
   - code: MAYAGUEZ
     name: Mayagüez
+    mipr_name: Mayagüez
     fips_code: "72097"
     priority_tier: P2
     centroid: [-67.1397, 18.2014]

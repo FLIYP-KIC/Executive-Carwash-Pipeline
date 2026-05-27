@@ -23,77 +23,79 @@ function makeFeature(props: Record<string, unknown>): ArcGISFeature {
   };
 }
 
+const CAROLINA = { code: "CAROLINA", miprName: "Carolina" };
+
 describe("MiprAdapter", () => {
   it("filters out non-viable zoning codes", async () => {
     const fakeClient = {
       queryAll: vi.fn().mockResolvedValueOnce([
         makeFeature({
-          CATASTRO: "0123456789012345",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 5000,
+          num_catast: "0123456789012345",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 5000,
         }),
         makeFeature({
-          CATASTRO: "0123456789012346",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "R-G", // residential, should be filtered out
-          AREA_M2: 5000,
+          num_catast: "0123456789012346",
+          municipio: "Carolina",
+          cali: "R-I", // residential intermediate, should be filtered out
+          "SHAPE.STArea()": 5000,
         }),
       ]),
     };
 
     const adapter = new MiprAdapter(fakeClient as never, [
-      "C-2",
-      "C-3",
-      "CT",
-      "I-1",
+      "C-I",
+      "C-T",
+      "C-L",
       "I-L",
     ]);
-    const parcels = await adapter.fetchMunicipioParcels("CAROLINA");
+    const parcels = await adapter.fetchMunicipioParcels(CAROLINA);
 
     expect(parcels).toHaveLength(1);
     expect(parcels[0].catastro).toBe("0123456789012345");
-    expect(parcels[0].zoningCode).toBe("C-3");
+    expect(parcels[0].zoningCode).toBe("C-I");
+    expect(parcels[0].municipioCode).toBe("CAROLINA");
   });
 
   it("computes lot_tier from area_m2", async () => {
     const fakeClient = {
       queryAll: vi.fn().mockResolvedValueOnce([
         makeFeature({
-          CATASTRO: "tight",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 3500, // ~0.86 acres → tight
+          num_catast: "tight",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 3500, // ~0.86 acres → tight
         }),
         makeFeature({
-          CATASTRO: "standard",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 5000, // ~1.24 acres → standard
+          num_catast: "standard",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 5000, // ~1.24 acres → standard
         }),
         makeFeature({
-          CATASTRO: "generous",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 8000, // ~1.98 acres → generous
+          num_catast: "generous",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 8000, // ~1.98 acres → generous
         }),
         makeFeature({
-          CATASTRO: "oversized",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 15000, // ~3.71 acres → oversized
+          num_catast: "oversized",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 15000, // ~3.71 acres → oversized
         }),
         makeFeature({
-          CATASTRO: "too_small",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 2000, // below 0.75 acres → excluded entirely
+          num_catast: "too_small",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 2000, // below 0.75 acres → excluded entirely
         }),
       ]),
     };
 
-    const adapter = new MiprAdapter(fakeClient as never, ["C-3"]);
-    const parcels = await adapter.fetchMunicipioParcels("CAROLINA");
+    const adapter = new MiprAdapter(fakeClient as never, ["C-I"]);
+    const parcels = await adapter.fetchMunicipioParcels(CAROLINA);
 
     expect(parcels.map((p) => [p.catastro, p.lotTier])).toEqual([
       ["tight", "tight"],
@@ -107,18 +109,47 @@ describe("MiprAdapter", () => {
     const fakeClient = {
       queryAll: vi.fn().mockResolvedValueOnce([
         makeFeature({
-          CATASTRO: "centroid_test",
-          MUNICIPIO: "CAROLINA",
-          CALIFICACION: "C-3",
-          AREA_M2: 5000,
+          num_catast: "centroid_test",
+          municipio: "Carolina",
+          cali: "C-I",
+          "SHAPE.STArea()": 5000,
         }),
       ]),
     };
 
-    const adapter = new MiprAdapter(fakeClient as never, ["C-3"]);
-    const parcels = await adapter.fetchMunicipioParcels("CAROLINA");
+    const adapter = new MiprAdapter(fakeClient as never, ["C-I"]);
+    const parcels = await adapter.fetchMunicipioParcels(CAROLINA);
 
     expect(parcels[0].centroid.coordinates[0]).toBeCloseTo(-66.0005, 4);
     expect(parcels[0].centroid.coordinates[1]).toBeCloseTo(18.0005, 4);
+  });
+
+  it("queries by mipr_name not by code, and stamps row.municipioCode with code", async () => {
+    const queryAllMock = vi.fn().mockResolvedValueOnce([
+      makeFeature({
+        num_catast: "abc",
+        municipio: "Bayamón",
+        cali: "C-I",
+        "SHAPE.STArea()": 5000,
+      }),
+    ]);
+    const fakeClient = { queryAll: queryAllMock };
+
+    const adapter = new MiprAdapter(fakeClient as never, ["C-I"]);
+    const parcels = await adapter.fetchMunicipioParcels({
+      code: "BAYAMON",
+      miprName: "Bayamón",
+    });
+
+    // adapter must use the MIPR-side label in the WHERE clause
+    const callArg = queryAllMock.mock.calls[0][0];
+    expect(callArg.where).toContain("Bayamón");
+    expect(callArg.where).not.toContain("BAYAMON");
+    // outFields must include all 4 required fields
+    expect(callArg.outFields).toBe(
+      "num_catast,municipio,cali,SHAPE.STArea()"
+    );
+    // returned row carries our canonical code, not MIPR's label
+    expect(parcels[0].municipioCode).toBe("BAYAMON");
   });
 });
