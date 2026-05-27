@@ -1,9 +1,16 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { municipios as municipioConfig } from "@cw/config";
 import { municipios } from "./schema/index";
+
+// Workspace root .env (../../../.env from packages/db/src/)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+loadEnv({ path: resolve(__dirname, "../../../.env") });
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -29,11 +36,11 @@ const rows = municipioConfig.map((m) => ({
     type: "Polygon" as const,
     coordinates: [
       [
-        [m.bbox[0][0], m.bbox[0][1]],
-        [m.bbox[1][0], m.bbox[0][1]],
-        [m.bbox[1][0], m.bbox[1][1]],
-        [m.bbox[0][0], m.bbox[1][1]],
-        [m.bbox[0][0], m.bbox[0][1]],
+        [m.bbox[0][0], m.bbox[0][1]] as [number, number],
+        [m.bbox[1][0], m.bbox[0][1]] as [number, number],
+        [m.bbox[1][0], m.bbox[1][1]] as [number, number],
+        [m.bbox[0][0], m.bbox[1][1]] as [number, number],
+        [m.bbox[0][0], m.bbox[0][1]] as [number, number],
       ],
     ],
   },
