@@ -1,0 +1,398 @@
+# Executive CarWash PR — Project Status
+
+> **Living reference.** First thing any new AI agent or developer should read.
+> Update this doc:
+> - after every meaningful task or bug fix,
+> - after every smoke test (record the result in §10),
+> - **always before closing a session**.
+>
+> Keep it skimmable. Anything written for one specific AI tool goes elsewhere.
+
+---
+
+## 1. TL;DR
+
+- **What we're building:** A parcel-discovery pipeline + team dashboard for a new Mister CarWash-format express car wash in Puerto Rico.
+- **Where we are:** Phase 1B (Spine Pipeline) — 29 of 35 tasks shipped, smoke-tested MIPR end-to-end, CRIM in discovery.
+- **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing 195 parcels in Dorado, Trigger.dev v3 dev-mode operational, FireCrawl Docker stack running on `localhost:3002`.
+- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403).
+- **Health:** 🟢 — pipeline spine alive; one known issue tracked.
+
+---
+
+## 2. What this project is
+
+Brad Foley is building a new-build express car wash in Puerto Rico (Mister CarWash format). To pick the right parcel, we need an automated pipeline that:
+1. Pulls every commercial / light-industrial parcel in our 10 target municipios from PR open data
+2. Enriches each with assessment value, tax status, traffic, demographics, competition, listings, and zoning overlays
+3. Scores parcels across 5 dimensions and surfaces them in a team dashboard at `dashboard.executivecarwashpr.com`
+
+This codebase covers the data pipeline. The dashboard is Phase 2.
+
+**Workspace context:** Beyond this code, the parent workspace at `/Users/foleyfamily/Documents/Projects/Claude OS/Car Wash/` also holds the financial model (`PR_Car_Wash_Financial_Model.xlsx`), due diligence tracker, market intelligence report, and Mister CarWash construction packets. Those are not touched by this repo.
+
+---
+
+## 3. Where we are right now
+
+| | |
+|---|---|
+| **Active phase** | Phase 1B — Spine Pipeline |
+| **Last completed task** | Task 29 — `scrape.crim-municipio` orchestrator |
+| **Next task** | Task 30 — CRIM smoke test (URL discovery needed — see §11 open issues) |
+| **Last update** | 2026-05-28 |
+
+### What just happened
+- ✅ Built FireCrawl client, CRIM HTML parser, `scrape.crim-parcel`, `scrape.crim-municipio` (Tasks 26-29)
+- ✅ Smoke-tested `scrape.crim-parcel` against catastro `083-040-016-92` — task ran cleanly but returned `{ changed: false }` because the CRIM URL we guessed (`emaps.crimpr.net/crimpr/?catastro=...`) returns HTTP 403
+- 🟡 Need to discover the actual CRIM consultation URL pattern (same kind of discovery work we did for SIGE/MIPR)
+
+### What's blocking us
+The CRIM consultation URL pattern. Plan defaulted to `https://emaps.crimpr.net/crimpr/?catastro=...` but that endpoint 403s. Likely candidates to explore: `catastro.crimpr.net/cdprpc/`, `consultas.crimpr.net`, the CRIM "Catastro Digital de Puerto Rico" portal at `satasgis.crimpr.net`.
+
+---
+
+## 4. Architecture at a glance
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ Trigger.dev v3 (scheduled + callable tasks, queues, retries)     │
+│   • cron.weekly-spine   (orchestrator — Task 31)                 │
+│   • cron.daily-p1                                                │
+│   • scrape.mipr-municipio        ← shipped ✅                    │
+│   • scrape.crim-municipio        ← shipped ✅                    │
+│   • scrape.crim-parcel           ← shipped ✅                    │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │ uses
+┌────────────────────┴─────────────────────────────────────────────┐
+│ Adapters & shared utilities                                      │
+│   • ArcGISClient        (POST + pagination, used by MIPR)        │
+│   • MiprAdapter         (Calificación zoning + lot tier classify)│
+│   • FireCrawlClient     (Docker on :3002)                        │
+│   • CrimAdapter         (HTML parse via node-html-parser)        │
+│   • ScrapeRunLogger     (start/success/partial/failed)           │
+│   • diffParcel          (per-field change_log emitter)           │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │ reads/writes
+┌────────────────────┴─────────────────────────────────────────────┐
+│ Supabase Postgres + PostGIS 3.3                                  │
+│   17 tables — parcels, scores, listings, auctions, municipios,   │
+│   competitors, traffic, census, pot_sources/rules, change_log,   │
+│   scrape_runs, parcel_notes/tags, dd_stages, team_members, etc.  │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 5. Repository map
+
+```
+car-wash-platform/
+├── apps/
+│   └── pipeline/                  Trigger.dev tasks + adapters
+│       ├── src/
+│       │   ├── adapters/          (arcgis, mipr, firecrawl, crim)
+│       │   ├── shared/            (scrape-run-logger, change-log-differ)
+│       │   └── trigger/
+│       │       ├── callable/      (hello, scrape.mipr-municipio,
+│       │       │                   scrape.crim-parcel, scrape.crim-municipio)
+│       │       ├── queues.ts
+│       │       └── retry-policies.ts
+│       └── trigger.config.ts
+├── packages/
+│   ├── config/                    Municipios, zoning whitelist, weights
+│   │                              (TS constants — bundler-friendly)
+│   ├── types/                     Shared enums (LotTier, OwnerType, ...)
+│   └── db/                        Drizzle schema + PostGIS custom types
+│       ├── src/schema/            17 Drizzle table files
+│       ├── src/migrate.ts         Migration runner
+│       ├── src/seed.ts            Seeds 10 municipios from config
+│       └── drizzle/               Generated SQL migrations
+├── reference/
+│   └── trigger/                   Trigger.dev reference docs (CLAUDE-Trigger.md,
+│                                   trigger-mcp.json, trigger-ref.md)
+├── docs/                          (Not committed yet — specs/plans live
+│                                   at workspace root under docs/superpowers/)
+├── .env                           ← Real secrets. Gitignored.
+├── .env.example                   ← Template
+└── STATUS.md                      ← THIS FILE
+```
+
+**Specs & plans (workspace root, not in this repo):**
+- `docs/superpowers/specs/2026-05-19-parcel-pipeline-and-dashboard-design.md`
+- `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md`
+
+---
+
+## 6. Tech stack (actually installed)
+
+| Layer | Choice | Version |
+|---|---|---|
+| Language | TypeScript | 5.6.3 |
+| Runtime | Node | 20 LTS |
+| Package manager | pnpm workspaces | 9.12.0 |
+| Background jobs | Trigger.dev v3 | 3.0.13 (pinned — v4 has breaking changes, defer to Phase 1E) |
+| Database | Supabase Postgres + PostGIS | PostGIS 3.3 |
+| ORM | Drizzle ORM + drizzle-kit | 0.36.0 / 0.28.0 |
+| Web scraping | FireCrawl (self-hosted Docker) | (latest container) |
+| HTML parsing | node-html-parser | 6.1.13 |
+| Tests | Vitest | 2.1.2 |
+| Validation | Zod | 3.25.76 |
+| Postgres driver | postgres-js | 3.4.5 |
+
+---
+
+## 7. Environment & credentials
+
+`.env` lives at `car-wash-platform/.env` (workspace root for this app, gitignored). Variables consumed:
+
+| Variable | Set? | Purpose |
+|---|---|---|
+| `SUPABASE_URL` | ✅ | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ | Privileged Supabase key (used by pipeline writes) |
+| `DATABASE_URL` | ✅ | Direct Postgres connection (URL-encoded password) |
+| `TRIGGER_PROJECT_REF` | ✅ | `proj_dbybfjkyejesknbvdiuw` (also hardcoded as fallback in `trigger.config.ts`) |
+| `TRIGGER_SECRET_KEY` | ✅ | For deploy (`trigger deploy`) |
+| `CENSUS_API_KEY` | ✅ | US Census ACS — used in Phase 1C |
+| `GOOGLE_PLACES_API_KEY` | ✅ | Google Places (New) — used in Phase 1C |
+| `GOOGLE_API_KEY_BACKUP` | ✅ | Backup Google API key |
+| `FIRECRAWL_BASE_URL` | ✅ | `http://localhost:3002` |
+| `FIRECRAWL_API_KEY` | — | Empty (self-hosted FireCrawl doesn't require) |
+| `MIPR_LAYER_URL` | ✅ | `https://sige.pr.gov/server/rest/services/MIPR/Calificacion/MapServer/0` |
+| `CRIM_CONSULTATION_URL` | 🟡 | `https://emaps.crimpr.net/crimpr/` — **wrong, needs discovery** |
+
+`.env.example` mirrors structure without secrets. Always update both together.
+
+---
+
+## 8. Phase 1 task progress
+
+Plan: `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` (workspace root).
+
+### Phase 1A — Foundation (Tasks 1-17) ✅ Complete
+| # | Task | Status |
+|---|---|---|
+| 1 | Initialize monorepo root | ✅ |
+| 2 | Install pnpm + root deps | ✅ |
+| 3 | Operator fills `.env` | ✅ |
+| 4 | `packages/config` (municipios, zoning, weights) | ✅ |
+| 5 | `packages/types` (shared enums) | ✅ |
+| 6 | Bootstrap `packages/db` with Drizzle | ✅ |
+| 7-14 | All 17 schema files | ✅ |
+| 15 | Generate + apply initial migration | ✅ (17 tables in Supabase, PostGIS 3.3 enabled) |
+| 16 | Seed municipios from config | ✅ (10 rows: 3 P1 + 7 P2) |
+| 17 | Bootstrap `apps/pipeline` with Trigger.dev | ✅ |
+
+### Phase 1B — Spine Pipeline (Tasks 18-35)
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 18 | CI workflow (`.github/workflows/ci.yml`) | ✅ | |
+| 19 | ArcGIS REST client (TDD, 3 tests) | ✅ | |
+| 20 | MIPR adapter (TDD, 4 tests) | ✅ | |
+| 21 | `scrape_runs` logger (TDD, 3 tests) | ✅ | |
+| 22 | Change-log differ (TDD, 6 tests) | ✅ | |
+| 23 | Queues + retry profiles | ✅ | |
+| 24 | `scrape.mipr-municipio` task | ✅ | |
+| 25 | MIPR smoke test | ✅ | Dorado: 195 parcels |
+| 26 | FireCrawl client adapter (TDD, 3 tests) | ✅ | |
+| 27 | CRIM HTML parser adapter (TDD, 4 tests) | ✅ | |
+| 28 | `scrape.crim-parcel` task | ✅ | |
+| 29 | `scrape.crim-municipio` orchestrator | ✅ | |
+| 30 | CRIM smoke test | 🟡 **in progress** | URL discovery needed |
+| 31 | `cron.weekly-spine` scheduled task | ⬜ | |
+| 32 | `cron.daily-p1` scheduled task | ⬜ | |
+| 33 | Deploy to Trigger.dev | ⬜ | |
+| 34 | Operator runbook | ⬜ | |
+| 35 | Final E2E smoke test | ⬜ | |
+
+**Test totals:** 23 vitest tests, all green. Typecheck clean across all 4 packages.
+
+### Phase 1C/1D/1E (planned, no plan docs yet)
+- **1C:** Census ACS + LEHD + DTOP traffic + Google Places competitor detection + 5-dimension scoring
+- **1D:** Market intelligence (listings: LoopNet/Crexi/Facebook Marketplace; tax-sale auctions; POT municipal overlays)
+- **1E:** Hardening, observability, Trigger.dev v4 migration
+
+### Phase 2 (planned, separate plan)
+- Dashboard at `dashboard.executivecarwashpr.com` — Next.js 15 on Vercel, Supabase Auth (magic link, email allowlist), MapLibre GL + PMTiles, shadcn/ui, DD pipeline Kanban, parcel shortlist, change-log feed, admin tools
+
+---
+
+## 9. The 10 target municipios
+
+| Code | Name | MIPR label | Tier | FIPS | Parcels in DB (latest) |
+|---|---|---|---|---|---|
+| CAROLINA | Carolina | Carolina | P1 | 72031 | 0 |
+| CAGUAS | Caguas | Caguas | P1 | 72025 | 0 |
+| DORADO | Dorado | Dorado | P1 | 72051 | **195** ✅ |
+| SAN_JUAN | San Juan | San Juan | P2 | 72127 | 0 |
+| BAYAMON | Bayamón | Bayamón | P2 | 72021 | 0 |
+| PONCE | Ponce | Ponce | P2 | 72113 | 0 |
+| ARECIBO | Arecibo | Arecibo | P2 | 72013 | 0 |
+| AGUADILLA | Aguadilla | Aguadilla | P2 | 72005 | 0 |
+| ISABELA | Isabela | Isabela | P2 | 72071 | 0 |
+| MAYAGUEZ | Mayagüez | Mayagüez | P2 | 72097 | 0 |
+
+Viable zoning codes (PR JP Calificación system, NOT legacy Reglamento Conjunto):
+- `C-I` Comercial Intermedio
+- `C-T` Comercial Turístico
+- `C-L` Comercial Liviano
+- `I-L` Industrial Liviano
+
+Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 1.5-2.5 / `oversized` 2.5+ / (excluded < 0.75)
+
+---
+
+## 10. Smoke test history
+
+| Date | Task | Input | Result | Notes |
+|---|---|---|---|---|
+| 2026-05-27 | `scrape.mipr-municipio` | `{municipioCode:"DORADO"}` | ✅ `{recordsIn: 195, recordsAdded: 195, recordsChanged: 0, recordsFailed: 0}` | First end-to-end. 1m 5.7s. |
+| 2026-05-28 | `scrape.crim-parcel` | `{catastro:"083-040-016-92"}` | 🟡 `{catastro, changed: false}` — log: "CRIM returned no data" | URL pattern wrong; FireCrawl reported HTTP 403 from `emaps.crimpr.net/crimpr/` |
+
+---
+
+## 11. Open issues / next decisions
+
+### 🟡 CRIM URL discovery (active)
+Plan defaulted to `https://emaps.crimpr.net/crimpr/?catastro=...` — returns HTTP 403. Need to:
+1. Browse the live CRIM portal to find the real consultation URL pattern.
+2. Verify whether the page uses GET query params, POST form-data, or a path-segment scheme.
+3. Update `CRIM_CONSULTATION_URL` in `.env`/`.env.example` and likely tweak `apps/pipeline/src/adapters/crim-adapter.ts` URL construction.
+4. Inspect the live HTML and possibly update the `#propiedadInfo` table selector + row labels (Dueño, Valor Tasado, etc.) to match real markup.
+
+**Candidate domains to investigate:** `catastro.crimpr.net/cdprpc/`, `consultas.crimpr.net`, `satasgis.crimpr.net/cdprhelp/servicios.html`.
+
+### 🟢 Trigger.dev v3 → v4 migration (deferred)
+CLI nags about v4.4.6 every dev run. Defer to Phase 1E. v4 has SDK breaking changes that would interrupt pipeline build momentum.
+
+### 🟢 `.env` duplication for Drizzle CLI (resolved)
+Originally needed `cp .env packages/db/.env` for migrate/seed. Now resolved — `migrate.ts`, `seed.ts`, and `drizzle.config.ts` all explicitly load from workspace root via `dotenv`. Safe to delete `packages/db/.env` if it lingers (gitignored).
+
+### 🟢 Payload validation on Trigger tasks (deferred)
+Wrong payload to `scrape.crim-municipio` produced an opaque `UNDEFINED_VALUE` postgres error rather than a clear "missing municipioCode". Could add Zod schemas to task payloads in Phase 1E.
+
+### 🟢 Workspace cleanup (deferred)
+Stray `src/trigger/example.ts`, `trigger.config.ts`, and empty `reference/` from initial `trigger.dev init` attempts at the workspace root (outside `car-wash-platform/`). Cosmetic — delete when convenient.
+
+---
+
+## 12. Decision log
+
+Why each non-obvious choice was made. Append as we go.
+
+| Decision | Rationale |
+|---|---|
+| Trigger.dev v3 (pinned `3.0.13`) | v4 has SDK breaking changes; defer migration until pipeline is stable |
+| Drizzle ORM over Prisma | Lighter weight, better SQL transparency, easier PostGIS custom types |
+| FireCrawl self-hosted Docker | User already had it; sidesteps cloud quotas; no SaaS dependency for CRIM/listings |
+| Config as TS constants, not YAML | esbuild bundles imports natively; YAML read via `readFileSync` broke Trigger.dev bundling |
+| PR Calificación codes (C-I, C-T, C-L, I-L) | These are what the live MIPR layer actually uses; the legacy Reglamento Conjunto (C-2, C-3) codes are obsolete |
+| Title-case `mipr_name` + UPPERCASE `code` | MIPR stores "Bayamón"/"San Juan" with accents; our internal code stays ASCII for safe URL/SQL handling |
+| 17 tables, not 12 | Spec evolved during design to add `parcel_notes`, `parcel_tags`, `dd_stages`, `pot_sources`, `pot_rules` |
+| `sige.pr.gov`, NOT `gis.jp.pr.gov` | Original plan URL is dead (entire ArcGIS Server returns 500); SIGE is the live equivalent |
+| Hardcode project ref in `trigger.config.ts` | Trigger CLI runs the config file before dotenv loads; project ref isn't a secret |
+| 7 schedules (3 daily + 2 weekly + 1 monthly + 1 health) | Trigger free tier allows exactly 10; leaves 3 slots of headroom |
+| Strip `.js` extensions from relative imports in `packages/db` | drizzle-kit 0.28 CJS resolution chokes on them |
+| Centroid algorithm skips ring's closing vertex | GeoJSON rings are closed (first === last); including the duplicate biases the arithmetic mean |
+
+---
+
+## 13. Quick commands
+
+All paths assume you're at `/Users/foleyfamily/Documents/Projects/Claude OS/Car Wash/car-wash-platform/`.
+
+```bash
+# Install / refresh dependencies
+pnpm install
+
+# Typecheck everything
+pnpm -r typecheck
+
+# Run all tests
+pnpm -r test
+
+# Apply DB migrations
+pnpm --filter @cw/db migrate
+
+# Re-seed 10 municipios (idempotent upsert)
+pnpm --filter @cw/db seed
+
+# Drizzle Studio (visual DB browser)
+pnpm --filter @cw/db studio
+
+# Start Trigger.dev dev mode (registers all tasks, opens dashboard)
+cd apps/pipeline && pnpm trigger:dev
+# Then test in browser at https://cloud.trigger.dev
+
+# Deploy pipeline to Trigger.dev cloud (Phase 1B Task 33)
+cd apps/pipeline && pnpm trigger:deploy
+```
+
+### FireCrawl Docker (Mac mini)
+```bash
+# Check status
+docker ps --filter "name=firecrawl"
+
+# Restart if exited (order matters — rabbitmq must be healthy first)
+docker start firecrawl-redis-1 firecrawl-rabbitmq-1 firecrawl-nuq-postgres-1 firecrawl-playwright-service-1
+# Wait for rabbitmq to report "healthy" (~30-60s), then:
+docker start firecrawl-api-1
+
+# Smoke test
+curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"url":"https://example.com","formats":["markdown"]}' \
+  http://localhost:3002/v1/scrape
+```
+
+### Supabase verification queries
+```sql
+-- All tables present?
+SELECT table_name FROM information_schema.tables
+WHERE table_schema='public' AND table_type='BASE TABLE'
+ORDER BY table_name;
+
+-- PostGIS version
+SELECT postgis_version();
+
+-- Parcels per municipio + lot tier
+SELECT municipio_code, lot_tier, zoning_code, COUNT(*) AS n
+FROM parcels
+GROUP BY municipio_code, lot_tier, zoning_code
+ORDER BY municipio_code, lot_tier;
+
+-- Recent change_log entries
+SELECT change_type, COUNT(*), MAX(detected_at) AS last_seen
+FROM change_log
+GROUP BY change_type;
+
+-- Most recent scrape runs
+SELECT pipeline_name, status, records_in, records_added, records_changed, finished_at
+FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
+```
+
+---
+
+## 14. How to keep this doc fresh
+
+**After completing any task:**
+1. Tick the box in §8.
+2. Add any new smoke test result to §10.
+3. Append the parcel count or other metric to §9 if applicable.
+4. If a non-obvious decision was made, add a row to §12.
+
+**At session end:**
+1. Update "Last update" date in §3.
+2. Update "Last completed task" and "Next task" in §3.
+3. If a blocker emerged, add to §11.
+4. Commit this doc with the rest of the change.
+
+**For a new AI agent starting cold:**
+1. Read this doc top-to-bottom.
+2. Skim `docs/superpowers/specs/2026-05-19-parcel-pipeline-and-dashboard-design.md` for design rationale.
+3. Skim `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` for the 35-task playbook.
+4. Run `git log --oneline | head -30` for chronological context.
+5. Check `docker ps`, then run smoke commands in §13 to verify environment is sane.
+
+---
+
+*Last updated: 2026-05-28 by Claude (after Task 29 + CRIM smoke test).*
