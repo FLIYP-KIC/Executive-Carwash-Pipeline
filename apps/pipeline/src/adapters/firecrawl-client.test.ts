@@ -53,7 +53,7 @@ describe("FireCrawlClient", () => {
     const client = new FireCrawlClient("http://localhost:3002", "secret");
     await client.scrape("https://example.com");
 
-    const [, init] = fetchMock.mock.calls[0];
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect((init.headers as Record<string, string>).Authorization).toBe(
       "Bearer secret"
     );
