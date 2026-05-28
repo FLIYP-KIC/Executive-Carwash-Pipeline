@@ -39,7 +39,7 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 |---|---|
 | **Active phase** | Phase 1B — Spine Pipeline |
 | **Last completed task** | Task 29 — `scrape.crim-municipio` orchestrator |
-| **Next task** | Task 30 — CRIM smoke test (URL discovery needed — see §11 open issues) |
+| **Next task** | **Discover real CRIM consultation URL** (Task 30 follow-up — see §11). Steps: WebSearch + probe candidate domains (`catastro.crimpr.net`, `consultas.crimpr.net`, `satasgis.crimpr.net`); update `CRIM_CONSULTATION_URL` in `.env`/`.env.example`; adjust `apps/pipeline/src/adapters/crim-adapter.ts` URL construction and HTML selectors to match the live page; re-run smoke test with catastro `083-040-016-92`. |
 | **Last update** | 2026-05-28 |
 
 ### What just happened
