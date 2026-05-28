@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
-import { parse } from "yaml";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const configDir = join(__dirname, "..");
+// All configuration data is embedded as TypeScript constants so esbuild
+// can bundle this module for Trigger.dev workers, Vercel functions, etc.
+// Previously the values were stored as YAML files and read at runtime via
+// readFileSync(__dirname + "../*.yaml"). That broke when esbuild flattened
+// the bundle (the YAML files weren't copied next to the bundled JS).
+//
+// The original YAML files remain in this package as human-readable
+// reference docs; this module is the source of truth at runtime.
 
 export type PriorityTier = "P1" | "P2";
 
@@ -34,22 +35,165 @@ export interface ScoringWeights {
   };
 }
 
-function loadYaml<T>(file: string): T {
-  const raw = readFileSync(join(configDir, file), "utf-8");
-  return parse(raw) as T;
-}
+export const municipios: Municipio[] = [
+  {
+    code: "CAROLINA",
+    name: "Carolina",
+    mipr_name: "Carolina",
+    fips_code: "72031",
+    priority_tier: "P1",
+    centroid: [-65.9572, 18.3808],
+    bbox: [
+      [-66.05, 18.32],
+      [-65.85, 18.44],
+    ],
+    search_radius_m: 8000,
+  },
+  {
+    code: "CAGUAS",
+    name: "Caguas",
+    mipr_name: "Caguas",
+    fips_code: "72025",
+    priority_tier: "P1",
+    centroid: [-66.0356, 18.2342],
+    bbox: [
+      [-66.12, 18.17],
+      [-65.95, 18.3],
+    ],
+    search_radius_m: 9000,
+  },
+  {
+    code: "DORADO",
+    name: "Dorado",
+    mipr_name: "Dorado",
+    fips_code: "72051",
+    priority_tier: "P1",
+    centroid: [-66.2683, 18.4587],
+    bbox: [
+      [-66.35, 18.42],
+      [-66.18, 18.52],
+    ],
+    search_radius_m: 7000,
+  },
+  {
+    code: "SAN_JUAN",
+    name: "San Juan",
+    mipr_name: "San Juan",
+    fips_code: "72127",
+    priority_tier: "P2",
+    centroid: [-66.1057, 18.4655],
+    bbox: [
+      [-66.18, 18.35],
+      [-66.0, 18.51],
+    ],
+    search_radius_m: 10000,
+  },
+  {
+    code: "BAYAMON",
+    name: "Bayamón",
+    mipr_name: "Bayamón",
+    fips_code: "72021",
+    priority_tier: "P2",
+    centroid: [-66.1614, 18.3989],
+    bbox: [
+      [-66.24, 18.34],
+      [-66.08, 18.45],
+    ],
+    search_radius_m: 9000,
+  },
+  {
+    code: "PONCE",
+    name: "Ponce",
+    mipr_name: "Ponce",
+    fips_code: "72113",
+    priority_tier: "P2",
+    centroid: [-66.614, 18.0111],
+    bbox: [
+      [-66.75, 17.95],
+      [-66.49, 18.1],
+    ],
+    search_radius_m: 10000,
+  },
+  {
+    code: "ARECIBO",
+    name: "Arecibo",
+    mipr_name: "Arecibo",
+    fips_code: "72013",
+    priority_tier: "P2",
+    centroid: [-66.7156, 18.4744],
+    bbox: [
+      [-66.82, 18.4],
+      [-66.6, 18.52],
+    ],
+    search_radius_m: 9000,
+  },
+  {
+    code: "AGUADILLA",
+    name: "Aguadilla",
+    mipr_name: "Aguadilla",
+    fips_code: "72005",
+    priority_tier: "P2",
+    centroid: [-67.1542, 18.4275],
+    bbox: [
+      [-67.22, 18.37],
+      [-67.08, 18.49],
+    ],
+    search_radius_m: 8000,
+  },
+  {
+    code: "ISABELA",
+    name: "Isabela",
+    mipr_name: "Isabela",
+    fips_code: "72071",
+    priority_tier: "P2",
+    centroid: [-67.0247, 18.5],
+    bbox: [
+      [-67.11, 18.44],
+      [-66.93, 18.54],
+    ],
+    search_radius_m: 8000,
+  },
+  {
+    code: "MAYAGUEZ",
+    name: "Mayagüez",
+    mipr_name: "Mayagüez",
+    fips_code: "72097",
+    priority_tier: "P2",
+    centroid: [-67.1397, 18.2014],
+    bbox: [
+      [-67.22, 18.13],
+      [-67.05, 18.27],
+    ],
+    search_radius_m: 9000,
+  },
+];
 
-export const municipios: Municipio[] = loadYaml<{ municipios: Municipio[] }>(
-  "municipios.yaml"
-).municipios;
+/**
+ * PR JP *Calificación* codes viable for express car wash development.
+ * Verified live 2026-05-27 against the MIPR Calificación layer.
+ * These are NOT the legacy Reglamento Conjunto codes (C-2, C-3, etc.).
+ */
+export const viableZoningCodes: string[] = [
+  "C-I", // Comercial Intermedio
+  "C-T", // Comercial Turístico
+  "C-L", // Comercial Liviano
+  "I-L", // Industrial Liviano
+];
 
-export const viableZoningCodes: string[] = loadYaml<{
-  viable_zoning_codes: string[];
-}>("zoning-whitelist.yaml").viable_zoning_codes;
-
-export const scoringWeights: ScoringWeights = loadYaml<ScoringWeights>(
-  "scoring-weights.yaml"
-);
+/**
+ * Composite scoring weights. Must sum to 1.00. Bump scoring_version
+ * whenever weights change so historical scores are preserved.
+ */
+export const scoringWeights: ScoringWeights = {
+  scoring_version: "0.1.0",
+  weights: {
+    lot: 0.1,
+    traffic: 0.25,
+    demographics: 0.25,
+    competition: 0.2,
+    availability: 0.2,
+  },
+};
 
 export const p1Municipios = municipios.filter((m) => m.priority_tier === "P1");
 export const p2Municipios = municipios.filter((m) => m.priority_tier === "P2");
