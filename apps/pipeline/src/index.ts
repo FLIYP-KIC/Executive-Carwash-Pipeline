@@ -13,3 +13,5 @@ export { scrapeAuctionsSource } from "./trigger/callable/scrape-auctions-source.
 export { matchAuctionToParcel } from "./trigger/callable/match-auction-to-parcel.js";
 export { discoverPotMunicipio } from "./trigger/callable/discover-pot-municipio.js";
 export { extractPotSource } from "./trigger/callable/extract-pot-source.js";
+export { weeklyMarket } from "./trigger/scheduled/weekly-market.js";
+export { dailyPot } from "./trigger/scheduled/daily-pot.js";
