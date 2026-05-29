@@ -4,3 +4,6 @@ export { scrapeOsmMunicipio } from "./trigger/callable/scrape-osm-municipio.js";
 export { scrapePlacesMunicipio } from "./trigger/callable/scrape-places-municipio.js";
 export { scoreComputeBatch } from "./trigger/callable/score-compute-batch.js";
 export { scoreRollups } from "./trigger/callable/score-rollups.js";
+export { dailyScoring } from "./trigger/scheduled/daily-scoring.js";
+export { monthlyData } from "./trigger/scheduled/monthly-data.js";
+export { weeklyPoi } from "./trigger/scheduled/weekly-poi.js";
