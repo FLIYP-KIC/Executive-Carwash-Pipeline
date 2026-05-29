@@ -9,3 +9,5 @@ export { monthlyData } from "./trigger/scheduled/monthly-data.js";
 export { weeklyPoi } from "./trigger/scheduled/weekly-poi.js";
 export { scrapeListingsSource } from "./trigger/callable/scrape-listings-source.js";
 export { matchListingToParcel } from "./trigger/callable/match-listing-to-parcel.js";
+export { scrapeAuctionsSource } from "./trigger/callable/scrape-auctions-source.js";
+export { matchAuctionToParcel } from "./trigger/callable/match-auction-to-parcel.js";
