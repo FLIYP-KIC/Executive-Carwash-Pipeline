@@ -16,9 +16,10 @@ export const trafficSegments = pgTable(
     roadName: text("road_name").notNull(),
     segmentName: text("segment_name"),
     geom: geometryLineString("geom").notNull(),
-    aadt: integer("aadt").notNull(),
-    aadtYear: smallint("aadt_year").notNull(),
-    source: text("source").notNull(),
+    aadt: integer("aadt"), // nullable: NULL for OSM rows
+    roadClass: text("road_class"), // set for OSM rows; NULL for DTOP
+    aadtYear: smallint("aadt_year"), // nullable: NULL for OSM rows
+    source: text("source").notNull(), // 'DTOP' | 'OSM'
     importedAt: timestamp("imported_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
