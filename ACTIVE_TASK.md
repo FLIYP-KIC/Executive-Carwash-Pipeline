@@ -2,9 +2,10 @@
 
 Project: car-wash-platform parcel pipeline
 Section: Phase 1B — Spine Pipeline
-Task: **35 — Final E2E smoke test**
+Task: **Phase 1C — Planning**
 
-> Task 33 done: deployed v20260529.3, 6 tasks live on Trigger.dev v4.4.6.
+> Phase 1B COMPLETE ✅ Task 35 smoke test passed in production (195 parcels, 7.3s).
+> Next session: write Phase 1C/1D/1E plan + spec docs.
 > Cloudflare tunnel: https://climb-disciplinary-governing-acrylic.trycloudflare.com
 > (keep tunnel running while testing)
 

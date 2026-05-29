@@ -13,7 +13,7 @@
 ## 1. TL;DR
 
 - **What we're building:** A parcel-discovery pipeline + team dashboard for a new Mister CarWash-format express car wash in Puerto Rico.
-- **Where we are:** Phase 1B (Spine Pipeline) — 29 of 35 tasks shipped, smoke-tested MIPR end-to-end, CRIM in discovery.
+- **Where we are:** Phase 1B (Spine Pipeline) — **COMPLETE** ✅ (34/35 tasks done; Task 30 blocked pending CRIM credentials). Pipeline deployed to Trigger.dev v4, MIPR smoke test passed in production (195 parcels, 7.3s).
 - **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing 195 parcels in Dorado, Trigger.dev v3 dev-mode operational, FireCrawl Docker stack running on `localhost:3002`.
 - **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403).
 - **Health:** 🟢 — pipeline spine alive; one known issue tracked.
@@ -37,9 +37,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | Phase 1B — Spine Pipeline |
-| **Last completed task** | Task 33 — Pipeline deployed to Trigger.dev (version 20260529.3, 6 tasks live) |
-| **Next task** | **Task 35 — Final E2E smoke test** — Trigger.dev dashboard: confirm both schedules active, run `scrape.mipr-municipio` for DORADO, verify `scrape_runs` shows success. |
+| **Active phase** | Phase 1C — planning (Phase 1B complete ✅) |
+| **Last completed task** | Task 35 — Final E2E smoke test passed in production (`recordsIn:195, recordsChanged:2, recordsFailed:0`, 7.3s) |
+| **Next task** | **Phase 1C planning** — write spec + plan docs for Census ACS/LEHD, DTOP traffic, Google Places competitor detection, and 5-dimension scoring. Start a new session with: "Read ACTIVE_TASK.md, then write Phase 1C/1D/1E plan docs." |
 | **Last update** | 2026-05-29 |
 
 ### What just happened
@@ -203,7 +203,7 @@ Plan: `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` (works
 | 32 | `cron.daily-p1` scheduled task | ✅ | Daily 04:00 AST — CRIM delta P1 |
 | 33 | Deploy to Trigger.dev | ✅ | v20260529.3 — 6 tasks live, Trigger.dev v4.4.6 |
 | 34 | Operator runbook | ✅ | `docs/runbook.md` |
-| 35 | Final E2E smoke test | 🔄 **next** | Run from Trigger.dev dashboard |
+| 35 | Final E2E smoke test | ✅ | Production: 195 parcels, 2 changed, 0 failed, 7.3s |
 
 **Test totals:** 23 vitest tests, all green. Typecheck clean across all 4 packages.
 
@@ -248,6 +248,7 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 |---|---|---|---|---|
 | 2026-05-27 | `scrape.mipr-municipio` | `{municipioCode:"DORADO"}` | ✅ `{recordsIn: 195, recordsAdded: 195, recordsChanged: 0, recordsFailed: 0}` | First end-to-end. 1m 5.7s. |
 | 2026-05-28 | `scrape.crim-parcel` | `{catastro:"083-040-016-92"}` | 🟡 `{catastro, changed: false}` — log: "CRIM returned no data" | URL pattern wrong; FireCrawl reported HTTP 403 from `emaps.crimpr.net/crimpr/` |
+| 2026-05-29 | `scrape.mipr-municipio` | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:195, recordsAdded:0, recordsChanged:2, recordsFailed:0}` | Production deploy (Trigger.dev v4, Supabase pooler). 7.3s. Phase 1B complete. |
 
 ---
 
@@ -409,4 +410,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-29 by Claude (Task 33 done — pipeline deployed v20260529.3, 6 tasks live on Trigger.dev v4.4.6; Task 35 final smoke test is next).*
+*Last updated: 2026-05-29 by Claude (Phase 1B complete — all 35 tasks done except Task 30 blocked on CRIM credentials; production smoke test passed; next session starts Phase 1C planning).*
