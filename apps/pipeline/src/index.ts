@@ -11,3 +11,5 @@ export { scrapeListingsSource } from "./trigger/callable/scrape-listings-source.
 export { matchListingToParcel } from "./trigger/callable/match-listing-to-parcel.js";
 export { scrapeAuctionsSource } from "./trigger/callable/scrape-auctions-source.js";
 export { matchAuctionToParcel } from "./trigger/callable/match-auction-to-parcel.js";
+export { discoverPotMunicipio } from "./trigger/callable/discover-pot-municipio.js";
+export { extractPotSource } from "./trigger/callable/extract-pot-source.js";
