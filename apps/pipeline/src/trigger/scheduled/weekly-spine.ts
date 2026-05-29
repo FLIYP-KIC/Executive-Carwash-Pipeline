@@ -1,4 +1,4 @@
-import { schedules, logger } from "@trigger.dev/sdk/v3";
+import { schedules, logger } from "@trigger.dev/sdk";
 import { db } from "@cw/db";
 import { municipios, p2Municipios } from "@cw/config";
 import { scrapeMiprMunicipio } from "../callable/scrape-mipr-municipio.js";

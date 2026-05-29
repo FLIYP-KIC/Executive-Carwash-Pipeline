@@ -15,7 +15,7 @@
     "@cw/db": "workspace:*",
     "@cw/types": "workspace:*",
     "@mendable/firecrawl-js": "1.4.3",
-    "@trigger.dev/sdk": "3.0.13",
+    "@trigger.dev/sdk": "4.4.6",
     "drizzle-orm": "0.36.0",
     "node-html-parser": "6.1.13",
     "postgres": "3.4.5",
@@ -25,7 +25,7 @@
     "@types/node": "20.16.10",
     "dotenv": "16.4.5",
     "msw": "2.4.9",
-    "trigger.dev": "3.0.13",
+    "trigger.dev": "4.4.6",
     "typescript": "5.6.3",
     "vitest": "2.1.2"
   }

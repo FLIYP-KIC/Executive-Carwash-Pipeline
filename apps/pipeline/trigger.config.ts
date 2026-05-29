@@ -1,4 +1,4 @@
-import { defineConfig } from "@trigger.dev/sdk/v3";
+import { defineConfig } from "@trigger.dev/sdk";
 import { config as loadEnv } from "dotenv";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,7 @@ const TRIGGER_PROJECT_REF = process.env.TRIGGER_PROJECT_REF || "proj_dbybfjkyeje
 
 export default defineConfig({
   project: TRIGGER_PROJECT_REF,
-  runtime: "node",
+  runtime: "node-22",
   logLevel: "log",
   maxDuration: 600, // 10 minutes
   retries: {

@@ -1,31 +1,31 @@
-import { queue } from "@trigger.dev/sdk/v3";
+import { queue, type Queue } from "@trigger.dev/sdk";
 
-export const crimQueue = queue({
+export const crimQueue: Queue = queue({
   name: "crim",
   concurrencyLimit: 1,
 });
 
-export const firecrawlQueue = queue({
+export const firecrawlQueue: Queue = queue({
   name: "firecrawl",
   concurrencyLimit: 3,
 });
 
-export const arcgisQueue = queue({
+export const arcgisQueue: Queue = queue({
   name: "arcgis",
   concurrencyLimit: 5,
 });
 
-export const overpassQueue = queue({
+export const overpassQueue: Queue = queue({
   name: "osm-overpass",
   concurrencyLimit: 1,
 });
 
-export const placesQueue = queue({
+export const placesQueue: Queue = queue({
   name: "google-places",
   concurrencyLimit: 2,
 });
 
-export const censusQueue = queue({
+export const censusQueue: Queue = queue({
   name: "census",
   concurrencyLimit: 3,
 });

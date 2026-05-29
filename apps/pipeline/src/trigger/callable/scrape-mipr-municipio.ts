@@ -1,4 +1,4 @@
-import { task, logger } from "@trigger.dev/sdk/v3";
+import { task, logger } from "@trigger.dev/sdk";
 import { inArray } from "drizzle-orm";
 import { db } from "@cw/db";
 import { parcels, changeLog } from "@cw/db/schema";
