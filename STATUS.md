@@ -37,9 +37,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | Phase 1C — planning (Phase 1B complete ✅) |
-| **Last completed task** | Task 35 — Final E2E smoke test passed in production (`recordsIn:195, recordsChanged:2, recordsFailed:0`, 7.3s) |
-| **Next task** | **Phase 1C planning** — write spec + plan docs for Census ACS/LEHD, DTOP traffic, Google Places competitor detection, and 5-dimension scoring. Start a new session with: "Read ACTIVE_TASK.md, then write Phase 1C/1D/1E plan docs." |
+| **Active phase** | Phase 1C — **COMPLETE ✅** (Phase 1D next) |
+| **Last completed task** | Task 54 — Phase 1C closed; Dorado smoke passed (22 census BGs, 17 competitors, 342 OSM roads, 183 parcels scored, 1 rollup) |
+| **Next task** | **Phase 1D — Market intelligence** (listings, auctions, POT). Plan: `docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`. Also pending: write the Phase 1E plan doc (detail in spec addendum §4). |
 | **Last update** | 2026-05-29 |
 
 ### What just happened
@@ -205,12 +205,40 @@ Plan: `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` (works
 | 34 | Operator runbook | ✅ | `docs/runbook.md` |
 | 35 | Final E2E smoke test | ✅ | Production: 195 parcels, 2 changed, 0 failed, 7.3s |
 
-**Test totals:** 23 vitest tests, all green. Typecheck clean across all 4 packages.
+**Test totals (Phase 1B):** 24 vitest tests, all green.
 
-### Phase 1C/1D/1E (planned, no plan docs yet)
-- **1C:** Census ACS + LEHD + DTOP traffic + Google Places competitor detection + 5-dimension scoring
-- **1D:** Market intelligence (listings: LoopNet/Crexi/Facebook Marketplace; tax-sale auctions; POT municipal overlays)
-- **1E:** Hardening, observability, Trigger.dev v4 migration
+### Phase 1C — Scoring & Supporting Sources (Tasks 36-54) ✅ Complete
+Plan: `docs/superpowers/plans/2026-05-29-phase-1c-scoring-and-supporting-sources.md`
+Spec addendum: `docs/superpowers/specs/2026-05-29-phase-1cde-scoring-market-hardening.md`
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 36 | Migrate `traffic_segments` (dual DTOP/OSM) | ✅ | migration `0001`; `aadt` nullable, add `road_class` |
+| 37 | Census ACS variable map config | ✅ | `packages/config/census-variables.ts` |
+| 38 | Census adapter (TDD, 3 tests) | ✅ | ACS5 + TIGERweb join on GEOID |
+| 39 | `scrape.census-dataset` task | ✅ | |
+| 40 | DTOP AADT adapter (TDD, 2 tests) | ✅ | |
+| 41 | `scrape.dtop-aadt` task | ✅ | graceful skip — no public PR endpoint yet |
+| 42 | Competitor classifier (TDD, 5 tests) | ✅ | |
+| 43 | OSM Overpass adapter (TDD, 2 tests) | ✅ | roads + car-wash POIs |
+| 44 | Google Places adapter (TDD, 2 tests) | ✅ | |
+| 45 | `scrape.osm-municipio` + `scrape.places-municipio` | ✅ | |
+| 46 | Scoring `curves` helper (TDD, 3 tests) | ✅ | |
+| 47 | lot/traffic/demographics scores (TDD, 8 tests) | ✅ | |
+| 48 | competition/availability/composite (TDD, 8 tests) | ✅ | |
+| 49 | score-input aggregation (TDD, 4 tests) | ✅ | |
+| 50 | `score.compute-batch` task | ✅ | PostGIS spatial gather + append-only scoring |
+| 51 | `score.rollups` task | ✅ | |
+| 52 | `cron.daily-scoring` + `cron.monthly-data` + `cron.weekly-poi` | ✅ | 5 schedules total ≤ 10 free-tier |
+| 53 | Live smoke test (Dorado) | ✅ | see §10 |
+| 54 | Deploy + docs + merge | ✅ | |
+
+**Test totals (Phase 1C):** 61 vitest tests, all green. Typecheck clean.
+Post-1B fix: Overpass needs a `User-Agent`/`Accept` header (was 406).
+
+### Phase 1D/1E (planned)
+- **1D:** Market intelligence — listings (LoopNet/Crexi/Red Atlas/Sotheby's), auctions (CRIM subastas/PRIDCO/Hacienda), POT overlays, matchers. Plan written: `docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`.
+- **1E:** Hardening — Zod payload validation, health/staleness, notify.changes, queue/retry audit. (Trigger.dev v4 migration already done in 1B.) Plan doc not yet written; detail in spec addendum §4.
 
 ### Phase 2 (planned, separate plan)
 - Dashboard at `dashboard.executivecarwashpr.com` — Next.js 15 on Vercel, Supabase Auth (magic link, email allowlist), MapLibre GL + PMTiles, shadcn/ui, DD pipeline Kanban, parcel shortlist, change-log feed, admin tools
@@ -249,6 +277,11 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-27 | `scrape.mipr-municipio` | `{municipioCode:"DORADO"}` | ✅ `{recordsIn: 195, recordsAdded: 195, recordsChanged: 0, recordsFailed: 0}` | First end-to-end. 1m 5.7s. |
 | 2026-05-28 | `scrape.crim-parcel` | `{catastro:"083-040-016-92"}` | 🟡 `{catastro, changed: false}` — log: "CRIM returned no data" | URL pattern wrong; FireCrawl reported HTTP 403 from `emaps.crimpr.net/crimpr/` |
 | 2026-05-29 | `scrape.mipr-municipio` | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:195, recordsAdded:0, recordsChanged:2, recordsFailed:0}` | Production deploy (Trigger.dev v4, Supabase pooler). 7.3s. Phase 1B complete. |
+| 2026-05-29 | `scrape.census-dataset` | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:22, recordsUpserted:22}` | Phase 1C smoke. ACS5 + TIGERweb layer 8. |
+| 2026-05-29 | `scrape.places-municipio` | `{municipioCode:"DORADO"}` | ✅ `{competitors:16}` | Google Places (New). |
+| 2026-05-29 | `scrape.osm-municipio` | `{municipioCode:"DORADO"}` | ✅ `{roads:342, competitors:1}` | First attempt 406 (missing UA); fixed by adding `User-Agent`/`Accept` headers. |
+| 2026-05-29 | `score.compute-batch` | `{municipioCode:"DORADO"}` | ✅ `{scored:183}` | composite min20/avg32/max52; traffic min0/avg15/max55 (OSM road class, no AADT). |
+| 2026-05-29 | `score.rollups` | `{}` | ✅ `{written:1}` | DORADO: 183 viable, median composite 26, top 44. |
 
 ---
 
@@ -309,8 +342,10 @@ Why each non-obvious choice was made. Append as we go.
 | 7 schedules (3 daily + 2 weekly + 1 monthly + 1 health) | Trigger free tier allows exactly 10; leaves 3 slots of headroom |
 | Strip `.js` extensions from relative imports in `packages/db` | drizzle-kit 0.28 CJS resolution chokes on them |
 | Centroid algorithm skips ring's closing vertex | GeoJSON rings are closed (first === last); including the duplicate biases the arithmetic mean |
-
----
+| (1C) `traffic_segments` holds both DTOP AADT and OSM road geometry | Avoids a separate `osm_roads` table; rows discriminated by `source` (`DTOP` aadt-set / `OSM` road_class-set) |
+| (1C) Census = ACS5 only on critical path; LEHD/CBP/VIUS deferred | The 5-dim score consumes only ACS5 fields; LEHD/LODES doesn't cover PR; CBP/VIUS feed no dimension |
+| (1C) DTOP probe-first, OSM road class always present | DTOP public ArcGIS endpoint unconfirmed; OSM fallback means traffic scores exist with zero AADT |
+| (1C) Overpass needs `User-Agent` + `Accept` headers | Public Overpass proxy returns 406 for requests with no recognizable UA |
 
 ## 13. Quick commands
 
@@ -410,4 +445,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-29 by Claude (Phase 1B complete — all 35 tasks done except Task 30 blocked on CRIM credentials; production smoke test passed; next session starts Phase 1C planning).*
+*Last updated: 2026-05-29 by Claude (Phase 1C complete — Tasks 36-54; scoring engine live, Dorado smoke passed: 22 census BGs, 17 competitors, 342 OSM roads, 183 parcels scored, 1 rollup; 61 tests green; next session starts Phase 1D market intelligence).*

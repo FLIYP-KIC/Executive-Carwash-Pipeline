@@ -8,6 +8,13 @@
       "when": 1779858547010,
       "tag": "0000_furry_meggan",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1780065413922,
+      "tag": "0001_cold_sumo",
+      "breakpoints": true
     }
   ]
 }
