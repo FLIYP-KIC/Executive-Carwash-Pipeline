@@ -8,3 +8,4 @@ export { dailyScoring } from "./trigger/scheduled/daily-scoring.js";
 export { monthlyData } from "./trigger/scheduled/monthly-data.js";
 export { weeklyPoi } from "./trigger/scheduled/weekly-poi.js";
 export { scrapeListingsSource } from "./trigger/callable/scrape-listings-source.js";
+export { matchListingToParcel } from "./trigger/callable/match-listing-to-parcel.js";
