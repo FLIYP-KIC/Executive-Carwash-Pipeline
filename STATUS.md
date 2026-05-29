@@ -38,8 +38,8 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | | |
 |---|---|
 | **Active phase** | Phase 1B — Spine Pipeline |
-| **Last completed task** | Task 29 — `scrape.crim-municipio` orchestrator |
-| **Next task** | **Discover real CRIM consultation URL** (Task 30 follow-up — see §11). Steps: WebSearch + probe candidate domains (`catastro.crimpr.net`, `consultas.crimpr.net`, `satasgis.crimpr.net`); update `CRIM_CONSULTATION_URL` in `.env`/`.env.example`; adjust `apps/pipeline/src/adapters/crim-adapter.ts` URL construction and HTML selectors to match the live page; re-run smoke test with catastro `083-040-016-92`. |
+| **Last completed task** | Task 30 — CRIM URL discovery concluded (blocker documented, adapter updated) |
+| **Next task** | **Task 31 — `cron.weekly-spine` scheduled task** — wire up the weekly orchestrator that fans out to `scrape.mipr-municipio` + `scrape.crim-municipio` for all 10 municipios. See §11 for CRIM credential path. |
 | **Last update** | 2026-05-28 |
 
 ### What just happened
@@ -198,7 +198,7 @@ Plan: `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` (works
 | 27 | CRIM HTML parser adapter (TDD, 4 tests) | ✅ | |
 | 28 | `scrape.crim-parcel` task | ✅ | |
 | 29 | `scrape.crim-municipio` orchestrator | ✅ | |
-| 30 | CRIM smoke test | 🟡 **in progress** | URL discovery needed |
+| 30 | CRIM smoke test | 🚫 **blocked** | Public CRIM portal decommissioned — needs CRIM credentials (see §11) |
 | 31 | `cron.weekly-spine` scheduled task | ⬜ | |
 | 32 | `cron.daily-p1` scheduled task | ⬜ | |
 | 33 | Deploy to Trigger.dev | ⬜ | |
@@ -253,14 +253,28 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 
 ## 11. Open issues / next decisions
 
-### 🟡 CRIM URL discovery (active)
-Plan defaulted to `https://emaps.crimpr.net/crimpr/?catastro=...` — returns HTTP 403. Need to:
-1. Browse the live CRIM portal to find the real consultation URL pattern.
-2. Verify whether the page uses GET query params, POST form-data, or a path-segment scheme.
-3. Update `CRIM_CONSULTATION_URL` in `.env`/`.env.example` and likely tweak `apps/pipeline/src/adapters/crim-adapter.ts` URL construction.
-4. Inspect the live HTML and possibly update the `#propiedadInfo` table selector + row labels (Dueño, Valor Tasado, etc.) to match real markup.
+### 🔴 CRIM data source decommissioned — credentials needed (blocked)
 
-**Candidate domains to investigate:** `catastro.crimpr.net/cdprpc/`, `consultas.crimpr.net`, `satasgis.crimpr.net/cdprhelp/servicios.html`.
+**Discovery findings (2026-05-28):** The old `emaps.crimpr.net` HTML consultation system is fully offline (HTTP 000). All candidate replacements were probed exhaustively:
+
+| Domain | Result |
+|---|---|
+| `emaps.crimpr.net` | HTTP 000 — host gone |
+| `satasgis.crimpr.net` | HTTP 000 — host gone |
+| `consultas.crimpr.net` | HTTP 000 — host gone |
+| `catastro.crimpr.net` (ArcGIS Enterprise) | All Parcelario layers return 499 Token Required |
+| `portal.crim360.com` (MI CRIM portal) | All property services require registered account |
+| `skala.crimpr.net` (Appraiser Portal) | Internal CRIM staff only |
+
+CRIM's replacement system is an ArcGIS Enterprise portal (`catastro.crimpr.net`) with no anonymous REST access. Property data (Dueño, Valor Tasado, Estado Tributario, Dirección) is only accessible after authentication.
+
+**Current state:** `CrimAdapter.fetchParcel()` detects the dead base URL and returns `null` immediately with a console warning. All CRIM fields will be `null` in the DB until credentials are configured.
+
+**To unblock:** Brent registers a "MI CRIM" account at [portal.crim360.com](https://portal.crim360.com/crimpr/index.htm), then:
+1. Add `CRIM_PORTAL_USERNAME` and `CRIM_PORTAL_PASSWORD` to `.env`/`.env.example`
+2. Update `CRIM_CONSULTATION_URL` to the live ArcGIS feature service URL
+3. Rewrite `CrimAdapter` to use ArcGIS token-auth (same pattern as `ArcGISClient`)
+4. Re-run smoke test for catastro `083-040-016-92`
 
 ### 🟢 Trigger.dev v3 → v4 migration (deferred)
 CLI nags about v4.4.6 every dev run. Defer to Phase 1E. v4 has SDK breaking changes that would interrupt pipeline build momentum.
@@ -395,4 +409,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-28 by Claude (after Task 29 + CRIM smoke test).*
+*Last updated: 2026-05-28 by Claude (Task 30 closed — CRIM public portal decommissioned, adapter updated, advancing to Task 31).*

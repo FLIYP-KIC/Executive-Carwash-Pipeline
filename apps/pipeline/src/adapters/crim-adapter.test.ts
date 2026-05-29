@@ -68,4 +68,17 @@ describe("CrimAdapter", () => {
 
     expect(result).toBeNull();
   });
+
+  it("returns null immediately for known-dead hostnames without calling FireCrawl", async () => {
+    const fakeClient = { scrape: vi.fn() };
+
+    const adapter = new CrimAdapter(
+      fakeClient as never,
+      "https://emaps.crimpr.net/crimpr/"
+    );
+    const result = await adapter.fetchParcel("0123456789012345");
+
+    expect(result).toBeNull();
+    expect(fakeClient.scrape).not.toHaveBeenCalled();
+  });
 });
