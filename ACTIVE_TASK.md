@@ -2,10 +2,11 @@
 
 Project: car-wash-platform parcel pipeline
 Section: Phase 1B — Spine Pipeline
-Task: **33 — Deploy to Trigger.dev** (operator step)
+Task: **35 — Final E2E smoke test**
 
-> Tasks 31, 32, 34 complete: scheduled crons + runbook shipped.
-> Task 33 requires Brent to set env vars + expose FireCrawl — then run deploy.
+> Task 33 done: deployed v20260529.3, 6 tasks live on Trigger.dev v4.4.6.
+> Cloudflare tunnel: https://climb-disciplinary-governing-acrylic.trycloudflare.com
+> (keep tunnel running while testing)
 
 ---
 

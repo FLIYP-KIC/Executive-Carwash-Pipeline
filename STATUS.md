@@ -38,9 +38,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | | |
 |---|---|
 | **Active phase** | Phase 1B — Spine Pipeline |
-| **Last completed task** | Task 34 — Operator runbook written (`docs/runbook.md`) |
-| **Next task** | **Task 33 — Deploy to Trigger.dev** — Brent sets env vars in Trigger.dev dashboard (Production), exposes FireCrawl via Tailscale/cloudflared, then runs `pnpm trigger:deploy` from `apps/pipeline/`. See `docs/runbook.md §Known issues` for FireCrawl cloud note. |
-| **Last update** | 2026-05-28 |
+| **Last completed task** | Task 33 — Pipeline deployed to Trigger.dev (version 20260529.3, 6 tasks live) |
+| **Next task** | **Task 35 — Final E2E smoke test** — Trigger.dev dashboard: confirm both schedules active, run `scrape.mipr-municipio` for DORADO, verify `scrape_runs` shows success. |
+| **Last update** | 2026-05-29 |
 
 ### What just happened
 - ✅ Built FireCrawl client, CRIM HTML parser, `scrape.crim-parcel`, `scrape.crim-municipio` (Tasks 26-29)
@@ -201,9 +201,9 @@ Plan: `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` (works
 | 30 | CRIM smoke test | 🚫 **blocked** | Public CRIM portal decommissioned — needs CRIM credentials (see §11) |
 | 31 | `cron.weekly-spine` scheduled task | ✅ | Sundays 04:00 AST — MIPR all 10 + CRIM delta P2 |
 | 32 | `cron.daily-p1` scheduled task | ✅ | Daily 04:00 AST — CRIM delta P1 |
-| 33 | Deploy to Trigger.dev | ⬜ | **Next** — Brent sets env vars + exposes FireCrawl |
+| 33 | Deploy to Trigger.dev | ✅ | v20260529.3 — 6 tasks live, Trigger.dev v4.4.6 |
 | 34 | Operator runbook | ✅ | `docs/runbook.md` |
-| 35 | Final E2E smoke test | ⬜ | After Task 33 |
+| 35 | Final E2E smoke test | 🔄 **next** | Run from Trigger.dev dashboard |
 
 **Test totals:** 23 vitest tests, all green. Typecheck clean across all 4 packages.
 
@@ -409,4 +409,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-29 by Claude (Tasks 31, 32, 34 complete — scheduled crons + runbook shipped; Task 33 deploy is next operator step).*
+*Last updated: 2026-05-29 by Claude (Task 33 done — pipeline deployed v20260529.3, 6 tasks live on Trigger.dev v4.4.6; Task 35 final smoke test is next).*
