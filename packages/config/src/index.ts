@@ -201,3 +201,5 @@ export const p2Municipios = municipios.filter((m) => m.priority_tier === "P2");
 export function getMunicipioByCode(code: string): Municipio | undefined {
   return municipios.find((m) => m.code === code);
 }
+
+export * from "./census-variables";
