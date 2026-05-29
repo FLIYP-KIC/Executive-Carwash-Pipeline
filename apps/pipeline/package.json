@@ -11,6 +11,7 @@
     "trigger:deploy": "trigger deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.100.1",
     "@cw/config": "workspace:*",
     "@cw/db": "workspace:*",
     "@cw/types": "workspace:*",
@@ -19,6 +20,7 @@
     "drizzle-orm": "0.36.0",
     "node-html-parser": "6.1.13",
     "postgres": "3.4.5",
+    "unpdf": "^1.6.2",
     "zod": "3.25.76"
   },
   "devDependencies": {
