@@ -19,9 +19,15 @@ export const scrapeOsmMunicipio = task({
     if (!municipio) throw new Error(`Unknown municipio '${payload.municipioCode}'`);
 
     const adapter = new OsmAdapter(async (query) => {
+      // Overpass returns 406 for requests without a recognizable User-Agent.
+      // A contact UA is also Overpass etiquette.
       const res = await fetch("https://overpass-api.de/api/interpreter", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+          "User-Agent": "ExecutiveCarWashPR-Pipeline/1.0 (foleyb429@gmail.com)",
+        },
         body: `data=${encodeURIComponent(query)}`,
       });
       if (!res.ok) throw new Error(`Overpass failed: ${res.status} ${res.statusText}`);
