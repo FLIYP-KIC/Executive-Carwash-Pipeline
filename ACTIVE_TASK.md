@@ -2,10 +2,10 @@
 
 Project: car-wash-platform parcel pipeline
 Section: Phase 1B — Spine Pipeline
-Task: **31 — `cron.weekly-spine` scheduled task**
+Task: **33 — Deploy to Trigger.dev** (operator step)
 
-> Task 30 closed: CRIM public portal decommissioned. Adapter updated with
-> dead-endpoint guard. Brent will register MI CRIM account to unblock later.
+> Tasks 31, 32, 34 complete: scheduled crons + runbook shipped.
+> Task 33 requires Brent to set env vars + expose FireCrawl — then run deploy.
 
 ---
 

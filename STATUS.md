@@ -38,8 +38,8 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | | |
 |---|---|
 | **Active phase** | Phase 1B — Spine Pipeline |
-| **Last completed task** | Task 30 — CRIM URL discovery concluded (blocker documented, adapter updated) |
-| **Next task** | **Task 31 — `cron.weekly-spine` scheduled task** — wire up the weekly orchestrator that fans out to `scrape.mipr-municipio` + `scrape.crim-municipio` for all 10 municipios. See §11 for CRIM credential path. |
+| **Last completed task** | Task 34 — Operator runbook written (`docs/runbook.md`) |
+| **Next task** | **Task 33 — Deploy to Trigger.dev** — Brent sets env vars in Trigger.dev dashboard (Production), exposes FireCrawl via Tailscale/cloudflared, then runs `pnpm trigger:deploy` from `apps/pipeline/`. See `docs/runbook.md §Known issues` for FireCrawl cloud note. |
 | **Last update** | 2026-05-28 |
 
 ### What just happened
@@ -199,11 +199,11 @@ Plan: `docs/superpowers/plans/2026-05-19-phase-1-foundation-and-spine.md` (works
 | 28 | `scrape.crim-parcel` task | ✅ | |
 | 29 | `scrape.crim-municipio` orchestrator | ✅ | |
 | 30 | CRIM smoke test | 🚫 **blocked** | Public CRIM portal decommissioned — needs CRIM credentials (see §11) |
-| 31 | `cron.weekly-spine` scheduled task | ⬜ | |
-| 32 | `cron.daily-p1` scheduled task | ⬜ | |
-| 33 | Deploy to Trigger.dev | ⬜ | |
-| 34 | Operator runbook | ⬜ | |
-| 35 | Final E2E smoke test | ⬜ | |
+| 31 | `cron.weekly-spine` scheduled task | ✅ | Sundays 04:00 AST — MIPR all 10 + CRIM delta P2 |
+| 32 | `cron.daily-p1` scheduled task | ✅ | Daily 04:00 AST — CRIM delta P1 |
+| 33 | Deploy to Trigger.dev | ⬜ | **Next** — Brent sets env vars + exposes FireCrawl |
+| 34 | Operator runbook | ✅ | `docs/runbook.md` |
+| 35 | Final E2E smoke test | ⬜ | After Task 33 |
 
 **Test totals:** 23 vitest tests, all green. Typecheck clean across all 4 packages.
 
@@ -409,4 +409,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-28 by Claude (Task 30 closed — CRIM public portal decommissioned, adapter updated, advancing to Task 31).*
+*Last updated: 2026-05-29 by Claude (Tasks 31, 32, 34 complete — scheduled crons + runbook shipped; Task 33 deploy is next operator step).*
