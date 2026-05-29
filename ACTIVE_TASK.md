@@ -1,57 +1,56 @@
 # Active Task — Car Wash Platform
 
 Project: car-wash-platform parcel pipeline
-Section: **Phase 1C — Scoring & Supporting Sources**
-Task: **Task 53 — Live smoke test (Census + Places + OSM + scoring, Dorado)**
+Section: **Phase 1D — Market Intelligence**
+Task: **Task 68 — Live smoke (listings + auctions + POT), then deploy + merge**
 
-> Phase 1C code is COMPLETE ✅ (Tasks 36–52, all on branch `phase-1c-scoring`).
-> 61 unit tests green, typecheck clean. Census ACS5 + TIGERweb layer 8 endpoints
-> verified live for Dorado (22 block groups). What's left is the live smoke test,
-> which needs `pnpm trigger:dev` running on your machine.
+> Phase 1C is COMPLETE ✅ and merged to main.
+> Phase 1D code is COMPLETE ✅ (Tasks 55–67, branch `phase-1d-market`).
+> 87 unit tests green, typecheck clean. What's left is the live smoke test.
 
 ---
 
 ## Plan being executed
 
-`docs/superpowers/plans/2026-05-29-phase-1c-scoring-and-supporting-sources.md`
+`docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`
 (spec addendum: `docs/superpowers/specs/2026-05-29-phase-1cde-scoring-market-hardening.md`)
 
-## What's built (Tasks 36–52)
+## What's built (Tasks 55–67)
 
-- `traffic_segments` migrated for dual DTOP/OSM use (migration `0001`)
-- Adapters (all TDD): Census (ACS+TIGERweb), DTOP AADT, OSM Overpass, Google Places, competitor classifier
-- Scoring engine (all TDD, pure): lot, traffic, demographics, competition, availability, composite + input aggregation
-- Tasks: `scrape.census-dataset`, `scrape.dtop-aadt`, `scrape.osm-municipio`, `scrape.places-municipio`, `score.compute-batch`, `score.rollups`
-- Schedules: `cron.daily-scoring` (06:00), `cron.monthly-data` (03:00 day 1), `cron.weekly-poi` (Sun 05:00)
+- Listings: `ListingRow` + parsers, shared card extractor, 4 adapters (LoopNet/Crexi/Red Atlas/Sotheby's), `scrape.listings-source`
+- Geocoding client + listing→parcel matcher + `match.listing-to-parcel`
+- PDF parser (`unpdf`) + auction adapters (CRIM-subastas graceful, PRIDCO, Hacienda) + `scrape.auctions-source` + `match.auction-to-parcel`
+- POT discovery + Haiku extractor + `discover.pot-municipio` + `extract.pot-source` (+ FireCrawl `map()`)
+- Schedules: `cron.weekly-market` (Sun 06:00), `cron.daily-pot` (05:00). Total schedules = 7.
 
-## Next actions — Task 53 smoke test (NEEDS OPERATOR)
+## Before the smoke — operator setup
 
-Run from `car-wash-platform/`:
+1. **FireCrawl Docker must be running** (`docker ps --filter name=firecrawl`) — listings + POT scrape need it.
+2. **Add `ANTHROPIC_API_KEY`** to `.env` (currently empty) — needed only for `extract.pot-source` (Claude Haiku).
+3. Start the dev worker:
+   ```bash
+   cd "/Users/foleyfamily/Documents/Projects/Claude OS/Car Wash/car-wash-platform/apps/pipeline" && pnpm trigger:dev
+   ```
 
-```bash
-cd apps/pipeline && pnpm trigger:dev
-```
+## Task 68 smoke runs (in the dashboard)
 
-Then in the Trigger.dev dashboard, run these in order with the given payloads:
+1. `scrape.listings-source` → `{ "source": "loopnet" }` (then crexi / red_atlas / pr_sothebys)
+   - ⚠️ **Selectors are placeholder guesses.** If `upserted: 0`, the live DOM differs — paste me the page and I'll fix that adapter's selectors + its test, then you re-run.
+2. `match.listing-to-parcel` → `{}`
+3. `scrape.auctions-source` → `{ "source": "pridco" }`, then `hacienda`, then `crim_subastas` (CRIM returns `inserted: 0` — blocked, expected)
+4. `match.auction-to-parcel` → `{}`
+5. `discover.pot-municipio` → `{ "municipioCode": "DORADO" }`
+6. `extract.pot-source` → `{ "sourceId": "<an id from pot_sources>" }` (needs ANTHROPIC_API_KEY)
+7. Re-run `score.compute-batch` → `{ "municipioCode": "DORADO" }` — availability scores should now reflect any matched listings/auctions.
 
-1. `scrape.census-dataset` → `{ "municipioCode": "DORADO" }` — expect ~22 block groups upserted
-2. `scrape.places-municipio` → `{ "municipioCode": "DORADO" }` — expect a few competitors
-3. `scrape.osm-municipio` → `{ "municipioCode": "DORADO" }` — expect roads > 0
-4. `score.compute-batch` → `{ "municipioCode": "DORADO" }` — expect ~195 scored
-5. `score.rollups` → (no payload) — expect ≥1 rollup
+## After smoke passes — deploy + docs + merge
 
-Verification SQL is in the plan (Task 53 steps 2–6). Watch for:
-- Census 0 rows → TIGERweb layer id wrong (it's verified = 8, should be fine)
-- composite scores in [0,100]; demographics non-zero; traffic non-zero (OSM fallback)
+- `cd apps/pipeline && pnpm trigger:deploy`
+- Update STATUS.md (§8 Phase 1D table, §10 smoke results, §12)
+- Merge `phase-1d-market` → main
 
-## After smoke passes — Task 54 (docs + merge)
+## Known-good / by design
 
-- Deploy: `cd apps/pipeline && pnpm trigger:deploy`
-- Update STATUS.md (§8 Phase 1C table, §10 smoke result, §12 decisions D20/D21)
-- Merge `phase-1c-scoring` → main
-
-## Notes / known-good
-
-- DTOP_AADT_LAYER_URL is empty by design (no confirmed public endpoint) → `scrape.dtop-aadt`
-  skips gracefully; traffic still scores via OSM road class. Fine for now.
-- CRIM still blocked (tax_status NULL) → availability scoring uses neutral default. By design.
+- CRIM subastas → `[]` until creds (`CRIM_SUBASTAS_PDF_URL` empty). By design.
+- Listing/PRIDCO selectors are best-guess until verified against live DOM.
+- Phase 1E plan doc still unwritten (detail in spec addendum §4).
