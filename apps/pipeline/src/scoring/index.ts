@@ -5,3 +5,4 @@ export * from "./demographics-score";
 export * from "./competition-score";
 export * from "./availability-score";
 export * from "./composite-score";
+export * from "./score-inputs";
