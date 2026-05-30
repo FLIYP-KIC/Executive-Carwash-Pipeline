@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { ComputeBatchPayload, parsePayload } from "../../shared/payload-schemas";
 import { sql } from "drizzle-orm";
 import { db } from "@cw/db";
 import { scores } from "@cw/db/schema";
@@ -53,7 +54,8 @@ async function rows<T>(query: Promise<unknown>): Promise<T[]> {
 export const scoreComputeBatch = task({
   id: "score.compute-batch",
   retry: standardRetry,
-  run: async (payload: Payload) => {
+  run: async (rawPayload: unknown) => {
+    const payload = parsePayload(ComputeBatchPayload, rawPayload, "score.compute-batch");
     const version = scoringWeights.scoring_version;
 
     // 1. Load active parcels (pre-filtered to viable zoning/lot at MIPR ingest).

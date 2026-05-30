@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { SourceIdPayload, parsePayload } from "../../shared/payload-schemas";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import Anthropic from "@anthropic-ai/sdk";
@@ -19,7 +20,8 @@ export const extractPotSource = task({
   id: "extract.pot-source",
   queue: firecrawlQueue,
   retry: heavyRetry,
-  run: async (payload: { sourceId: string }) => {
+  run: async (rawPayload: unknown) => {
+    const payload = parsePayload(SourceIdPayload, rawPayload, "extract.pot-source");
     const id = BigInt(payload.sourceId);
     const [src] = await db.select().from(potSources).where(eq(potSources.id, id));
     if (!src) throw new Error(`pot_source ${payload.sourceId} not found`);

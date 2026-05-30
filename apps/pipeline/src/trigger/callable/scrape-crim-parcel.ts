@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { CatastroPayload, parsePayload } from "../../shared/payload-schemas";
 import { eq } from "drizzle-orm";
 import { db } from "@cw/db";
 import { parcels, changeLog } from "@cw/db/schema";
@@ -22,7 +23,8 @@ export const scrapeCrimParcel = task({
   id: "scrape.crim-parcel",
   queue: crimQueue,
   retry: slowRetry,
-  run: async (payload: Payload): Promise<Result> => {
+  run: async (rawPayload: unknown): Promise<Result> => {
+    const payload = parsePayload(CatastroPayload, rawPayload, "scrape.crim-parcel");
     const firecrawlBase = process.env.FIRECRAWL_BASE_URL;
     const firecrawlKey = process.env.FIRECRAWL_API_KEY ?? null;
     const crimBase = process.env.CRIM_CONSULTATION_URL;

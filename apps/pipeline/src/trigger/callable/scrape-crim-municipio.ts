@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { CrimMunicipioPayload, parsePayload } from "../../shared/payload-schemas";
 import { eq, and, lt, or, isNull } from "drizzle-orm";
 import { db } from "@cw/db";
 import { parcels } from "@cw/db/schema";
@@ -21,7 +22,8 @@ const DELTA_THRESHOLD_DAYS = 7;
 
 export const scrapeCrimMunicipio = task({
   id: "scrape.crim-municipio",
-  run: async (payload: Payload): Promise<Result> => {
+  run: async (rawPayload: unknown): Promise<Result> => {
+    const payload = parsePayload(CrimMunicipioPayload, rawPayload, "scrape.crim-municipio");
     const cutoff = new Date(
       Date.now() - DELTA_THRESHOLD_DAYS * 24 * 60 * 60 * 1000
     );
