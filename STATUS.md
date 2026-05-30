@@ -38,7 +38,7 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | | |
 |---|---|
 | **Active phase** | **Phase 1 COMPLETE ✅** (1A–1E done); Phase 2 (dashboard) next |
-| **Last completed task** | Phase 1E hardening (Tasks 69-78): Zod payload validation on all callables, health.check-staleness + cron.weekly-health, notify.changes, queue/retry/idempotency audit, free-tier budget guard. 96 tests green. |
+| **Last completed task** | **Phase 1 deployed + production smoke verified** (2026-05-30). Version `20260530.1`, 26 tasks/8 schedules live. 5/5 prod smokes passed incl. Zod validation rejection + Census 22 BGs. See §10. |
 | **Next task** | **Phase 2 — Team Dashboard** (`dashboard.executivecarwashpr.com`, Next.js 15 + Supabase Auth + MapLibre). Separate plan to be written. Optional: operator deploy of 1E (`pnpm trigger:deploy`). |
 | **Last update** | 2026-05-29 |
 
@@ -321,6 +321,11 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-29 | `score.compute-batch` | `{municipioCode:"DORADO"}` | ✅ `{scored:183}` | composite min20/avg32/max52; traffic min0/avg15/max55 (OSM road class, no AADT). |
 | 2026-05-29 | `score.rollups` | `{}` | ✅ `{written:1}` | DORADO: 183 viable, median composite 26, top 44. |
 | 2026-05-30 | **deploy** (1C–1E) | `pnpm trigger:deploy` | ✅ Version `20260530.1`, **26 tasks** (8 schedules) | Trigger.dev v4.4.6. Deployment `yv5hd6t6`. |
+| 2026-05-30 | `health.check-staleness` (prod) | `{}` | ✅ `{staleCount:0, stale:[], spineAlert:false}` | Phase 1E observability live. |
+| 2026-05-30 | `notify.changes` (prod) | `{}` | ✅ `{total:0, byType:{}}` | 24h window (prior 197 changes now older). |
+| 2026-05-30 | `score.compute-batch` (prod) | `{municipioCode:"DORADO"}` | ✅ `{scored:183, version:"0.1.0"}` | Scoring verified in prod. |
+| 2026-05-30 | `scrape.census-dataset` (prod) | `{}` | ✅ **rejected**: `[scrape.census-dataset] invalid payload — municipioCode: Required` | Phase 1E Zod validation confirmed. |
+| 2026-05-30 | `scrape.census-dataset` (prod) | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:22, recordsUpserted:22}` | Prod env vars (TIGERweb) working. |
 
 ---
 
@@ -515,4 +520,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-29 by Claude (PHASE 1 COMPLETE — 1A–1E done; Phase 1E hardening Tasks 69-78: Zod validation, health/staleness, notify.changes, audits; 96 tests green; health/notify SQL verified vs live DB. Standing blockers: CRIM credentials + market-source access (§11). Next: Phase 2 dashboard).*
+*Last updated: 2026-05-30 by Claude (PHASE 1 COMPLETE + DEPLOYED + SMOKE-VERIFIED — 1A–1E done; v20260530.1 live (26 tasks, 8 schedules); 5/5 production smokes passed (health, notify, scoring, Zod-rejection, Census 22 BGs); 98 tests green. Standing blockers: CRIM credentials + market-source access (§11). Next: Phase 2 dashboard).*
