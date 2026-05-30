@@ -42,6 +42,18 @@ describe("FireCrawlClient", () => {
     );
   });
 
+  it("map() returns links from the /map endpoint", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ success: true, links: ["https://x.pr/a", "https://x.pr/b"] }),
+        { status: 200 }
+      )
+    );
+    const client = new FireCrawlClient("http://localhost:3002", null);
+    const links = await client.map("https://x.pr");
+    expect(links).toEqual(["https://x.pr/a", "https://x.pr/b"]);
+  });
+
   it("includes auth header when API key provided", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
