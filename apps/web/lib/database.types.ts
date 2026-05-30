@@ -1,1 +1,1014 @@
-export type Database = Record<string, unknown>;
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      auction_events: {
+        Row: {
+          auction_date: string | null
+          auction_type: string
+          details_text: string | null
+          detected_at: string
+          id: number
+          match_confidence: number | null
+          matched_catastro: string | null
+          minimum_bid: number | null
+          raw: Json
+          source: string
+          source_url: string
+          status: string
+        }
+        Insert: {
+          auction_date?: string | null
+          auction_type: string
+          details_text?: string | null
+          detected_at?: string
+          id?: number
+          match_confidence?: number | null
+          matched_catastro?: string | null
+          minimum_bid?: number | null
+          raw: Json
+          source: string
+          source_url: string
+          status: string
+        }
+        Update: {
+          auction_date?: string | null
+          auction_type?: string
+          details_text?: string | null
+          detected_at?: string
+          id?: number
+          match_confidence?: number | null
+          matched_catastro?: string | null
+          minimum_bid?: number | null
+          raw?: Json
+          source?: string
+          source_url?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auction_events_matched_catastro_parcels_catastro_fk"
+            columns: ["matched_catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      census_blockgroups: {
+        Row: {
+          acs_vintage: string | null
+          business_count: number | null
+          geoid: string
+          geom: unknown
+          households: number | null
+          jobs_count: number | null
+          last_updated_at: string
+          median_hh_income: number | null
+          municipio_code: string
+          pop_age_25_74: number | null
+          pop_age_55_74: number | null
+          population: number | null
+          vehicles_per_hh: number | null
+          vehicles_total: number | null
+        }
+        Insert: {
+          acs_vintage?: string | null
+          business_count?: number | null
+          geoid: string
+          geom: unknown
+          households?: number | null
+          jobs_count?: number | null
+          last_updated_at?: string
+          median_hh_income?: number | null
+          municipio_code: string
+          pop_age_25_74?: number | null
+          pop_age_55_74?: number | null
+          population?: number | null
+          vehicles_per_hh?: number | null
+          vehicles_total?: number | null
+        }
+        Update: {
+          acs_vintage?: string | null
+          business_count?: number | null
+          geoid?: string
+          geom?: unknown
+          households?: number | null
+          jobs_count?: number | null
+          last_updated_at?: string
+          median_hh_income?: number | null
+          municipio_code?: string
+          pop_age_25_74?: number | null
+          pop_age_55_74?: number | null
+          population?: number | null
+          vehicles_per_hh?: number | null
+          vehicles_total?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "census_blockgroups_municipio_code_municipios_code_fk"
+            columns: ["municipio_code"]
+            isOneToOne: false
+            referencedRelation: "municipios"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      change_log: {
+        Row: {
+          catastro: string | null
+          change_type: string
+          delta_summary: string | null
+          detected_at: string
+          field_name: string | null
+          id: number
+          new_value: Json | null
+          old_value: Json | null
+          scrape_run_id: number | null
+        }
+        Insert: {
+          catastro?: string | null
+          change_type: string
+          delta_summary?: string | null
+          detected_at?: string
+          field_name?: string | null
+          id?: number
+          new_value?: Json | null
+          old_value?: Json | null
+          scrape_run_id?: number | null
+        }
+        Update: {
+          catastro?: string | null
+          change_type?: string
+          delta_summary?: string | null
+          detected_at?: string
+          field_name?: string | null
+          id?: number
+          new_value?: Json | null
+          old_value?: Json | null
+          scrape_run_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "change_log_catastro_parcels_catastro_fk"
+            columns: ["catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+          {
+            foreignKeyName: "change_log_scrape_run_id_scrape_runs_id_fk"
+            columns: ["scrape_run_id"]
+            isOneToOne: false
+            referencedRelation: "scrape_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competitors: {
+        Row: {
+          address: string | null
+          first_seen_at: string
+          id: number
+          last_seen_at: string
+          location: unknown
+          name: string
+          rating: number | null
+          rating_count: number | null
+          raw: Json
+          source: string
+          source_id: string
+          type: string
+        }
+        Insert: {
+          address?: string | null
+          first_seen_at?: string
+          id?: number
+          last_seen_at?: string
+          location: unknown
+          name: string
+          rating?: number | null
+          rating_count?: number | null
+          raw: Json
+          source: string
+          source_id: string
+          type: string
+        }
+        Update: {
+          address?: string | null
+          first_seen_at?: string
+          id?: number
+          last_seen_at?: string
+          location?: unknown
+          name?: string
+          rating?: number | null
+          rating_count?: number | null
+          raw?: Json
+          source?: string
+          source_id?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      dd_stages: {
+        Row: {
+          assigned_to: string | null
+          catastro: string
+          entered_at: string
+          exited_at: string | null
+          id: number
+          notes: string | null
+          stage: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          catastro: string
+          entered_at?: string
+          exited_at?: string | null
+          id?: number
+          notes?: string | null
+          stage: string
+        }
+        Update: {
+          assigned_to?: string | null
+          catastro?: string
+          entered_at?: string
+          exited_at?: string | null
+          id?: number
+          notes?: string | null
+          stage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dd_stages_assigned_to_team_members_email_fk"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["email"]
+          },
+          {
+            foreignKeyName: "dd_stages_catastro_parcels_catastro_fk"
+            columns: ["catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      listings: {
+        Row: {
+          area_m2_listed: number | null
+          asking_price: number | null
+          broker_name: string | null
+          broker_phone: string | null
+          first_seen_at: string
+          id: number
+          last_seen_at: string
+          listing_address: string | null
+          listing_status: string
+          listing_title: string | null
+          match_confidence: number | null
+          matched_catastro: string | null
+          price_per_m2: number | null
+          raw: Json
+          source: string
+          source_id: string
+          source_url: string
+        }
+        Insert: {
+          area_m2_listed?: number | null
+          asking_price?: number | null
+          broker_name?: string | null
+          broker_phone?: string | null
+          first_seen_at?: string
+          id?: number
+          last_seen_at?: string
+          listing_address?: string | null
+          listing_status: string
+          listing_title?: string | null
+          match_confidence?: number | null
+          matched_catastro?: string | null
+          price_per_m2?: number | null
+          raw: Json
+          source: string
+          source_id: string
+          source_url: string
+        }
+        Update: {
+          area_m2_listed?: number | null
+          asking_price?: number | null
+          broker_name?: string | null
+          broker_phone?: string | null
+          first_seen_at?: string
+          id?: number
+          last_seen_at?: string
+          listing_address?: string | null
+          listing_status?: string
+          listing_title?: string | null
+          match_confidence?: number | null
+          matched_catastro?: string | null
+          price_per_m2?: number | null
+          raw?: Json
+          source?: string
+          source_id?: string
+          source_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listings_matched_catastro_parcels_catastro_fk"
+            columns: ["matched_catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      municipio_rollups: {
+        Row: {
+          aadt_max_corridor: number | null
+          aadt_max_corridor_name: string | null
+          attractiveness_score: number | null
+          competitor_count: number | null
+          competitors_per_10k_pop: number | null
+          computed_at: string
+          median_assessed_per_m2: number | null
+          median_composite_score: number | null
+          median_hh_income_avg: number | null
+          municipio_code: string
+          pct_lot_tier_generous: number | null
+          pct_lot_tier_standard: number | null
+          pct_lot_tier_tight: number | null
+          pop_3mi_avg: number | null
+          scoring_version: string
+          top_composite_score: number | null
+          viable_parcel_count: number
+        }
+        Insert: {
+          aadt_max_corridor?: number | null
+          aadt_max_corridor_name?: string | null
+          attractiveness_score?: number | null
+          competitor_count?: number | null
+          competitors_per_10k_pop?: number | null
+          computed_at?: string
+          median_assessed_per_m2?: number | null
+          median_composite_score?: number | null
+          median_hh_income_avg?: number | null
+          municipio_code: string
+          pct_lot_tier_generous?: number | null
+          pct_lot_tier_standard?: number | null
+          pct_lot_tier_tight?: number | null
+          pop_3mi_avg?: number | null
+          scoring_version: string
+          top_composite_score?: number | null
+          viable_parcel_count: number
+        }
+        Update: {
+          aadt_max_corridor?: number | null
+          aadt_max_corridor_name?: string | null
+          attractiveness_score?: number | null
+          competitor_count?: number | null
+          competitors_per_10k_pop?: number | null
+          computed_at?: string
+          median_assessed_per_m2?: number | null
+          median_composite_score?: number | null
+          median_hh_income_avg?: number | null
+          municipio_code?: string
+          pct_lot_tier_generous?: number | null
+          pct_lot_tier_standard?: number | null
+          pct_lot_tier_tight?: number | null
+          pop_3mi_avg?: number | null
+          scoring_version?: string
+          top_composite_score?: number | null
+          viable_parcel_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "municipio_rollups_municipio_code_municipios_code_fk"
+            columns: ["municipio_code"]
+            isOneToOne: false
+            referencedRelation: "municipios"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      municipios: {
+        Row: {
+          bbox: unknown
+          centroid: unknown
+          code: string
+          fips_code: string
+          name: string
+          priority_tier: string
+          search_radius_m: number
+        }
+        Insert: {
+          bbox: unknown
+          centroid: unknown
+          code: string
+          fips_code: string
+          name: string
+          priority_tier: string
+          search_radius_m?: number
+        }
+        Update: {
+          bbox?: unknown
+          centroid?: unknown
+          code?: string
+          fips_code?: string
+          name?: string
+          priority_tier?: string
+          search_radius_m?: number
+        }
+        Relationships: []
+      }
+      parcel_notes: {
+        Row: {
+          author: string
+          body: string
+          catastro: string
+          created_at: string
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          author: string
+          body: string
+          catastro: string
+          created_at?: string
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          author?: string
+          body?: string
+          catastro?: string
+          created_at?: string
+          id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parcel_notes_author_team_members_email_fk"
+            columns: ["author"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["email"]
+          },
+          {
+            foreignKeyName: "parcel_notes_catastro_parcels_catastro_fk"
+            columns: ["catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      parcel_tags: {
+        Row: {
+          added_at: string
+          added_by: string
+          catastro: string
+          tag: string
+        }
+        Insert: {
+          added_at?: string
+          added_by: string
+          catastro: string
+          tag: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          catastro?: string
+          tag?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parcel_tags_added_by_team_members_email_fk"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["email"]
+          },
+          {
+            foreignKeyName: "parcel_tags_catastro_parcels_catastro_fk"
+            columns: ["catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      parcels: {
+        Row: {
+          address_street: string | null
+          area_acres: number | null
+          area_m2: number
+          assessed_per_m2: number | null
+          assessed_value: number | null
+          catastro: string
+          centroid: unknown
+          first_seen_at: string
+          geom: unknown
+          is_active: boolean
+          last_crim_sync_at: string | null
+          last_mipr_sync_at: string
+          lot_tier: string
+          municipio_code: string
+          owner_name: string | null
+          owner_type: string | null
+          tax_status: string | null
+          zoning_code: string
+          zoning_source: string
+        }
+        Insert: {
+          address_street?: string | null
+          area_acres?: number | null
+          area_m2: number
+          assessed_per_m2?: number | null
+          assessed_value?: number | null
+          catastro: string
+          centroid: unknown
+          first_seen_at?: string
+          geom: unknown
+          is_active?: boolean
+          last_crim_sync_at?: string | null
+          last_mipr_sync_at: string
+          lot_tier: string
+          municipio_code: string
+          owner_name?: string | null
+          owner_type?: string | null
+          tax_status?: string | null
+          zoning_code: string
+          zoning_source: string
+        }
+        Update: {
+          address_street?: string | null
+          area_acres?: number | null
+          area_m2?: number
+          assessed_per_m2?: number | null
+          assessed_value?: number | null
+          catastro?: string
+          centroid?: unknown
+          first_seen_at?: string
+          geom?: unknown
+          is_active?: boolean
+          last_crim_sync_at?: string | null
+          last_mipr_sync_at?: string
+          lot_tier?: string
+          municipio_code?: string
+          owner_name?: string | null
+          owner_type?: string | null
+          tax_status?: string | null
+          zoning_code?: string
+          zoning_source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parcels_municipio_code_municipios_code_fk"
+            columns: ["municipio_code"]
+            isOneToOne: false
+            referencedRelation: "municipios"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      pot_rules: {
+        Row: {
+          extracted_at: string
+          id: number
+          municipio_code: string
+          rule_text: string
+          rule_type: string
+          source_id: number | null
+          zone_geom: unknown
+        }
+        Insert: {
+          extracted_at?: string
+          id?: number
+          municipio_code: string
+          rule_text: string
+          rule_type: string
+          source_id?: number | null
+          zone_geom?: unknown
+        }
+        Update: {
+          extracted_at?: string
+          id?: number
+          municipio_code?: string
+          rule_text?: string
+          rule_type?: string
+          source_id?: number | null
+          zone_geom?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pot_rules_municipio_code_municipios_code_fk"
+            columns: ["municipio_code"]
+            isOneToOne: false
+            referencedRelation: "municipios"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "pot_rules_source_id_pot_sources_id_fk"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "pot_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pot_sources: {
+        Row: {
+          content_hash: string | null
+          id: number
+          is_active: boolean
+          last_changed_at: string | null
+          last_fetched_at: string | null
+          municipio_code: string
+          source_type: string
+          url: string
+        }
+        Insert: {
+          content_hash?: string | null
+          id?: number
+          is_active?: boolean
+          last_changed_at?: string | null
+          last_fetched_at?: string | null
+          municipio_code: string
+          source_type: string
+          url: string
+        }
+        Update: {
+          content_hash?: string | null
+          id?: number
+          is_active?: boolean
+          last_changed_at?: string | null
+          last_fetched_at?: string | null
+          municipio_code?: string
+          source_type?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pot_sources_municipio_code_municipios_code_fk"
+            columns: ["municipio_code"]
+            isOneToOne: false
+            referencedRelation: "municipios"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      scores: {
+        Row: {
+          availability_score: number
+          catastro: string
+          competition_score: number
+          composite_score: number
+          demographics_score: number
+          distance_to_road_m: number | null
+          has_active_listing: boolean
+          id: number
+          is_tax_delinquent: boolean
+          listing_count: number
+          lot_score: number
+          lowest_asking_price: number | null
+          median_hh_income: number | null
+          modern_express_2mi: number
+          nearest_highway: string | null
+          nearest_wash_id: number | null
+          nearest_wash_m: number | null
+          nearest_wash_type: string | null
+          next_auction_date: string | null
+          pct_age_25_74: number | null
+          pct_age_55_74: number | null
+          pop_3mi: number | null
+          scored_at: string
+          scoring_version: string
+          traffic_aadt_max: number | null
+          traffic_score: number
+          vehicles_per_hh: number | null
+        }
+        Insert: {
+          availability_score: number
+          catastro: string
+          competition_score: number
+          composite_score: number
+          demographics_score: number
+          distance_to_road_m?: number | null
+          has_active_listing?: boolean
+          id?: number
+          is_tax_delinquent?: boolean
+          listing_count?: number
+          lot_score: number
+          lowest_asking_price?: number | null
+          median_hh_income?: number | null
+          modern_express_2mi: number
+          nearest_highway?: string | null
+          nearest_wash_id?: number | null
+          nearest_wash_m?: number | null
+          nearest_wash_type?: string | null
+          next_auction_date?: string | null
+          pct_age_25_74?: number | null
+          pct_age_55_74?: number | null
+          pop_3mi?: number | null
+          scored_at?: string
+          scoring_version: string
+          traffic_aadt_max?: number | null
+          traffic_score: number
+          vehicles_per_hh?: number | null
+        }
+        Update: {
+          availability_score?: number
+          catastro?: string
+          competition_score?: number
+          composite_score?: number
+          demographics_score?: number
+          distance_to_road_m?: number | null
+          has_active_listing?: boolean
+          id?: number
+          is_tax_delinquent?: boolean
+          listing_count?: number
+          lot_score?: number
+          lowest_asking_price?: number | null
+          median_hh_income?: number | null
+          modern_express_2mi?: number
+          nearest_highway?: string | null
+          nearest_wash_id?: number | null
+          nearest_wash_m?: number | null
+          nearest_wash_type?: string | null
+          next_auction_date?: string | null
+          pct_age_25_74?: number | null
+          pct_age_55_74?: number | null
+          pop_3mi?: number | null
+          scored_at?: string
+          scoring_version?: string
+          traffic_aadt_max?: number | null
+          traffic_score?: number
+          vehicles_per_hh?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scores_catastro_parcels_catastro_fk"
+            columns: ["catastro"]
+            isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      scrape_runs: {
+        Row: {
+          error_summary: string | null
+          finished_at: string | null
+          id: number
+          pipeline_name: string
+          records_added: number | null
+          records_changed: number | null
+          records_failed: number | null
+          records_in: number | null
+          started_at: string
+          status: string
+          trigger_run_id: string | null
+        }
+        Insert: {
+          error_summary?: string | null
+          finished_at?: string | null
+          id?: number
+          pipeline_name: string
+          records_added?: number | null
+          records_changed?: number | null
+          records_failed?: number | null
+          records_in?: number | null
+          started_at: string
+          status: string
+          trigger_run_id?: string | null
+        }
+        Update: {
+          error_summary?: string | null
+          finished_at?: string | null
+          id?: number
+          pipeline_name?: string
+          records_added?: number | null
+          records_changed?: number | null
+          records_failed?: number | null
+          records_in?: number | null
+          started_at?: string
+          status?: string
+          trigger_run_id?: string | null
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          added_at: string
+          display_name: string
+          email: string
+          is_active: boolean
+          last_login_at: string | null
+          role: string
+        }
+        Insert: {
+          added_at?: string
+          display_name: string
+          email: string
+          is_active?: boolean
+          last_login_at?: string | null
+          role?: string
+        }
+        Update: {
+          added_at?: string
+          display_name?: string
+          email?: string
+          is_active?: boolean
+          last_login_at?: string | null
+          role?: string
+        }
+        Relationships: []
+      }
+      traffic_segments: {
+        Row: {
+          aadt: number | null
+          aadt_year: number | null
+          geom: unknown
+          id: number
+          imported_at: string
+          road_class: string | null
+          road_name: string
+          segment_name: string | null
+          source: string
+        }
+        Insert: {
+          aadt?: number | null
+          aadt_year?: number | null
+          geom: unknown
+          id?: number
+          imported_at?: string
+          road_class?: string | null
+          road_name: string
+          segment_name?: string | null
+          source: string
+        }
+        Update: {
+          aadt?: number | null
+          aadt_year?: number | null
+          geom?: unknown
+          id?: number
+          imported_at?: string
+          road_class?: string | null
+          road_name?: string
+          segment_name?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      latest_rollups: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          municipio_code: string
+          name: string
+          priority_tier: string
+          scoring_version: string
+          viable_parcel_count: number | null
+          median_assessed_per_m2: number | null
+          pop_3mi_avg: number | null
+          median_hh_income_avg: number | null
+          aadt_max_corridor: number | null
+          aadt_max_corridor_name: string | null
+          competitor_count: number | null
+          competitors_per_10k_pop: number | null
+          median_composite_score: number | null
+          top_composite_score: number | null
+          attractiveness_score: number | null
+          computed_at: string
+        }[]
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
