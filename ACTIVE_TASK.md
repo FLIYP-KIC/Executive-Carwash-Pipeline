@@ -2,55 +2,40 @@
 
 Project: car-wash-platform parcel pipeline
 Section: **Phase 1D — Market Intelligence**
-Task: **Task 68 — Live smoke (listings + auctions + POT), then deploy + merge**
+Task: **Task 68 — live smoke BLOCKED on data sources; decision pending**
 
-> Phase 1C is COMPLETE ✅ and merged to main.
-> Phase 1D code is COMPLETE ✅ (Tasks 55–67, branch `phase-1d-market`).
-> 87 unit tests green, typecheck clean. What's left is the live smoke test.
+> Phase 1C COMPLETE ✅ merged to main.
+> Phase 1D CODE COMPLETE ✅ (Tasks 55–67, branch `phase-1d-market`, 87 tests green).
+> Live smoke (Task 68) revealed all commercial market sources are anti-bot/SPA-blocked.
+> See STATUS.md §11 "Phase 1D market sources blocked" for full probe findings.
 
 ---
 
-## Plan being executed
+## The situation (2026-05-29)
 
-`docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`
-(spec addendum: `docs/superpowers/specs/2026-05-29-phase-1cde-scoring-market-hardening.md`)
+Phase 1D adapters/parsers/matchers/scoring are built and unit-tested. But the live
+sources can't be scraped with self-hosted FireCrawl (Akamai/Cloudflare/SPA):
+LoopNet, Crexi, Red Atlas, PR Sotheby's all blocked; PRIDCO/Dorado thin; CRIM
+credential-blocked. Pipeline degrades gracefully (availability score = 0 with no
+market data — already the case after 1C).
 
-## What's built (Tasks 55–67)
+## Decision pending (operator)
 
-- Listings: `ListingRow` + parsers, shared card extractor, 4 adapters (LoopNet/Crexi/Red Atlas/Sotheby's), `scrape.listings-source`
-- Geocoding client + listing→parcel matcher + `match.listing-to-parcel`
-- PDF parser (`unpdf`) + auction adapters (CRIM-subastas graceful, PRIDCO, Hacienda) + `scrape.auctions-source` + `match.auction-to-parcel`
-- POT discovery + Haiku extractor + `discover.pot-municipio` + `extract.pot-source` (+ FireCrawl `map()`)
-- Schedules: `cron.weekly-market` (Sun 06:00), `cron.daily-pot` (05:00). Total schedules = 7.
+- **Option 1 (recommended):** Treat live market-sourcing as a documented blocker
+  (like CRIM). Merge `phase-1d-market` to main (code is correct + ready when a
+  source opens), then move to **Phase 1E (hardening)** — no external-source deps.
+- **Option 2:** Invest now in cracking 1–2 sources via official APIs or a
+  stealth/residential-proxy scraping provider (cost + setup).
+- **Option 3:** Keep branch unmerged until a source works.
 
-## Before the smoke — operator setup
+## If Option 1 chosen — remaining close-out
 
-1. **FireCrawl Docker must be running** (`docker ps --filter name=firecrawl`) — listings + POT scrape need it.
-2. **Add `ANTHROPIC_API_KEY`** to `.env` (currently empty) — needed only for `extract.pot-source` (Claude Haiku).
-3. Start the dev worker:
-   ```bash
-   cd "/Users/foleyfamily/Documents/Projects/Claude OS/Car Wash/car-wash-platform/apps/pipeline" && pnpm trigger:dev
-   ```
+- Merge `phase-1d-market` → main.
+- (Optional) deploy: `cd apps/pipeline && pnpm trigger:deploy`.
+- Start Phase 1E: write the plan doc (detail in spec addendum §4), then execute
+  (Zod payload validation, health/staleness, notify.changes, queue/retry audit).
 
-## Task 68 smoke runs (in the dashboard)
+## Notes
 
-1. `scrape.listings-source` → `{ "source": "loopnet" }` (then crexi / red_atlas / pr_sothebys)
-   - ⚠️ **Selectors are placeholder guesses.** If `upserted: 0`, the live DOM differs — paste me the page and I'll fix that adapter's selectors + its test, then you re-run.
-2. `match.listing-to-parcel` → `{}`
-3. `scrape.auctions-source` → `{ "source": "pridco" }`, then `hacienda`, then `crim_subastas` (CRIM returns `inserted: 0` — blocked, expected)
-4. `match.auction-to-parcel` → `{}`
-5. `discover.pot-municipio` → `{ "municipioCode": "DORADO" }`
-6. `extract.pot-source` → `{ "sourceId": "<an id from pot_sources>" }` (needs ANTHROPIC_API_KEY)
-7. Re-run `score.compute-batch` → `{ "municipioCode": "DORADO" }` — availability scores should now reflect any matched listings/auctions.
-
-## After smoke passes — deploy + docs + merge
-
-- `cd apps/pipeline && pnpm trigger:deploy`
-- Update STATUS.md (§8 Phase 1D table, §10 smoke results, §12)
-- Merge `phase-1d-market` → main
-
-## Known-good / by design
-
-- CRIM subastas → `[]` until creds (`CRIM_SUBASTAS_PDF_URL` empty). By design.
-- Listing/PRIDCO selectors are best-guess until verified against live DOM.
-- Phase 1E plan doc still unwritten (detail in spec addendum §4).
+- ANTHROPIC_API_KEY is set in .env (POT extraction ready, but no POT source crawled yet).
+- Phase 1E plan doc still unwritten.

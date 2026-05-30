@@ -287,6 +287,37 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 
 ## 11. Open issues / next decisions
 
+### 🔴 Phase 1D market sources blocked by anti-bot / SPA (live-sourcing blocked)
+
+**Discovery findings (2026-05-29, probed via local FireCrawl :3002):** All Phase 1D
+commercial market sources are inaccessible to HTML scraping. The Phase 1D *code*
+(adapters, parsers, matchers, scoring integration) is complete and unit-tested
+(87 tests green) — only the **live data acquisition** is blocked.
+
+| Source | Probe result |
+|---|---|
+| LoopNet | Akamai HTTP "Access Denied" |
+| Crexi | Angular SPA shell only; `api.crexi.com` returns Cloudflare 403 ("Just a moment") |
+| Red Atlas | Empty `<body>` — pure client-rendered SPA, no server HTML |
+| PR Sotheby's | Cloudflare `challenge-container` (bot challenge) |
+| PRIDCO | Webflow page; no static available-properties list at the probed URL |
+| Dorado municipal `/map` | returns only the homepage link (no crawlable sitemap) |
+| CRIM subastas | credential-blocked (see below) |
+
+**Why:** self-hosted FireCrawl (headless Chromium, datacenter IP) is detected by
+Akamai/Cloudflare and by SPA XHR-auth flows. Listing/auction data never reaches
+the DOM the scraper sees.
+
+**Graceful degradation:** the pipeline is NOT broken — with zero listings/auctions,
+the availability dimension scores 0 (already the case in the 1C smoke), and composite
+scores remain valid. Market data simply stays empty until a source is unblocked.
+
+**To unblock (future focused effort, pick per source):**
+1. Official APIs with keys/partner access (Crexi, Red Atlas both have JSON APIs behind auth).
+2. A stealth/residential-proxy scraping provider (hosted FireCrawl, ScrapingBee, Bright Data).
+3. Government sources (PRIDCO/Hacienda/municipal POT): re-probe exact live URLs + structures;
+   these are the most likely to yield without anti-bot defeat.
+
 ### 🔴 CRIM data source decommissioned — credentials needed (blocked)
 
 **Discovery findings (2026-05-28):** The old `emaps.crimpr.net` HTML consultation system is fully offline (HTTP 000). All candidate replacements were probed exhaustively:
