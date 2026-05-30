@@ -8,12 +8,13 @@ export const dailyScoring = schedules.task({
   id: "cron.daily-scoring",
   cron: { pattern: "0 6 * * *", timezone: "America/Puerto_Rico" },
   run: async () => {
+    const day = new Date().toISOString().slice(0, 10);
     logger.log("Daily scoring: compute-batch (all municipios)");
-    await scoreComputeBatch.triggerAndWait({});
+    await scoreComputeBatch.triggerAndWait({}, { idempotencyKey: `score-batch-${day}` });
     logger.log("Daily scoring: rollups");
-    await scoreRollups.triggerAndWait();
+    await scoreRollups.triggerAndWait(undefined, { idempotencyKey: `score-rollups-${day}` });
     logger.log("Daily scoring: change digest");
-    await notifyChanges.triggerAndWait({});
+    await notifyChanges.triggerAndWait({}, { idempotencyKey: `notify-${day}` });
     return { status: "ok" as const };
   },
 });
