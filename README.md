@@ -26,5 +26,18 @@ Parcel pipeline and team dashboard for a Mister CarWash-format express car wash 
 
 Specs live at the parent workspace root (`/Users/foleyfamily/Documents/Projects/Claude OS/Car Wash/docs/superpowers/`):
 
-- Spec: `2026-05-19-parcel-pipeline-and-dashboard-design.md`
-- Phase 1A+1B plan: `2026-05-19-phase-1-foundation-and-spine.md`
+**Specs**
+- Base design: `specs/2026-05-19-parcel-pipeline-and-dashboard-design.md`
+- Phase 1C/1D/1E addendum: `specs/2026-05-29-phase-1cde-scoring-market-hardening.md`
+
+**Plans**
+- Phase 1A+1B (foundation + spine): `plans/2026-05-19-phase-1-foundation-and-spine.md`
+- Phase 1C (scoring + supporting sources): `plans/2026-05-29-phase-1c-scoring-and-supporting-sources.md`
+- Phase 1D (market intelligence): `plans/2026-05-29-phase-1d-market-intelligence.md`
+- Phase 1E (hardening + handoff): `plans/2026-05-29-phase-1e-hardening-and-handoff.md`
+
+## Status
+
+Phase 1 (data pipeline) is built: foundation + spine (1A/1B), scoring + Census/traffic/competitor
+sources (1C), market-intelligence adapters (1D, live sources blocked — see `STATUS.md §11`),
+and hardening (1E). 96+ unit tests. Phase 2 (Next.js dashboard) is the next milestone.
