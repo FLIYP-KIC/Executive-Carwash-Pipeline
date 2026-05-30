@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-surface: oklch(98% 0 0);
+  --color-text: oklch(18% 0 0);
+  --color-accent: oklch(58% 0.16 250);
+  --space-section: clamp(1.5rem, 1rem + 2vw, 3rem);
+}
