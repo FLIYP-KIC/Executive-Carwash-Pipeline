@@ -37,9 +37,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | Phase 1C — **COMPLETE ✅** (Phase 1D next) |
-| **Last completed task** | Task 54 — Phase 1C closed; Dorado smoke passed (22 census BGs, 17 competitors, 342 OSM roads, 183 parcels scored, 1 rollup) |
-| **Next task** | **Phase 1D — Market intelligence** (listings, auctions, POT). Plan: `docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`. Also pending: write the Phase 1E plan doc (detail in spec addendum §4). |
+| **Active phase** | Phase 1D — **CODE COMPLETE ✅** (live sources blocked, §11); Phase 1E next |
+| **Last completed task** | Phase 1D merged to main (Tasks 55-67). 87 tests green. Live market sources anti-bot/SPA-blocked → graceful placeholders (return []/0), documented §11. |
+| **Next task** | **Phase 1E — Hardening** (Zod payload validation, health/staleness, notify.changes, queue/retry audit). Plan: `docs/superpowers/plans/2026-05-29-phase-1e-hardening-and-handoff.md`. |
 | **Last update** | 2026-05-29 |
 
 ### What just happened
@@ -236,9 +236,33 @@ Spec addendum: `docs/superpowers/specs/2026-05-29-phase-1cde-scoring-market-hard
 **Test totals (Phase 1C):** 61 vitest tests, all green. Typecheck clean.
 Post-1B fix: Overpass needs a `User-Agent`/`Accept` header (was 406).
 
-### Phase 1D/1E (planned)
-- **1D:** Market intelligence — listings (LoopNet/Crexi/Red Atlas/Sotheby's), auctions (CRIM subastas/PRIDCO/Hacienda), POT overlays, matchers. Plan written: `docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`.
-- **1E:** Hardening — Zod payload validation, health/staleness, notify.changes, queue/retry audit. (Trigger.dev v4 migration already done in 1B.) Plan doc not yet written; detail in spec addendum §4.
+### Phase 1D — Market Intelligence (Tasks 55-67) ✅ Code complete (live sources blocked)
+Plan: `docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 55 | ListingRow contract + price/area parsers (TDD) | ✅ | |
+| 56 | LoopNet/Crexi/RedAtlas/Sothebys adapters + shared extractor (TDD) | ✅ | selectors are placeholders (live DOM blocked) |
+| 57 | `scrape.listings-source` task | ✅ | |
+| 58 | Geocoding client (TDD) | ✅ | |
+| 59 | listing→parcel match scorer (TDD) | ✅ | |
+| 60 | `match.listing-to-parcel` task | ✅ | |
+| 61 | (live listings smoke) | ⚠️ | sources blocked — see §11 |
+| 62 | TS-native PDF parser (`unpdf`) + auction extractor (TDD) | ✅ | |
+| 63 | CRIM-subastas / PRIDCO / Hacienda auction adapters (TDD) | ✅ | CRIM graceful-[] |
+| 64 | `scrape.auctions-source` + `match.auction-to-parcel` | ✅ | |
+| 65 | POT discovery + Haiku extractor (TDD) | ✅ | |
+| 66 | `discover.pot-municipio` + `extract.pot-source` + FireCrawl `map()` | ✅ | |
+| 67 | `cron.weekly-market` + `cron.daily-pot` | ✅ | 7 schedules total |
+
+**Test totals (through 1D):** 87 vitest tests, all green. Typecheck clean.
+**Live data:** blocked by anti-bot/SPA on all commercial sources (§11). Adapters
+return `[]`/0 gracefully — pipeline unaffected, availability scores 0 until unblocked.
+
+### Phase 1E — Hardening (planned)
+Zod payload validation, `health.check-staleness` + `cron.weekly-health`,
+`notify.changes`, queue/retry + idempotency audit, free-tier budget check, smoke
+matrix, runbook/README extension, demo. Plan: `docs/superpowers/plans/2026-05-29-phase-1e-hardening-and-handoff.md`. (Trigger.dev v4 migration already done in 1B.)
 
 ### Phase 2 (planned, separate plan)
 - Dashboard at `dashboard.executivecarwashpr.com` — Next.js 15 on Vercel, Supabase Auth (magic link, email allowlist), MapLibre GL + PMTiles, shadcn/ui, DD pipeline Kanban, parcel shortlist, change-log feed, admin tools
@@ -476,4 +500,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-29 by Claude (Phase 1C complete — Tasks 36-54; scoring engine live, Dorado smoke passed: 22 census BGs, 17 competitors, 342 OSM roads, 183 parcels scored, 1 rollup; 61 tests green; next session starts Phase 1D market intelligence).*
+*Last updated: 2026-05-29 by Claude (Phase 1D code complete + merged — Tasks 55-67, 87 tests green; live market sources anti-bot/SPA-blocked → graceful placeholders, documented §11; next: Phase 1E hardening).*
