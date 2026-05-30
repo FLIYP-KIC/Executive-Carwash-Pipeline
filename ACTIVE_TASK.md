@@ -1,41 +1,39 @@
 # Active Task — Car Wash Platform
 
 Project: car-wash-platform parcel pipeline
-Section: **Phase 1D — Market Intelligence**
-Task: **Task 68 — live smoke BLOCKED on data sources; decision pending**
+Section: **PHASE 1 COMPLETE ✅ — Phase 2 (Dashboard) next**
 
-> Phase 1C COMPLETE ✅ merged to main.
-> Phase 1D CODE COMPLETE ✅ (Tasks 55–67, branch `phase-1d-market`, 87 tests green).
-> Live smoke (Task 68) revealed all commercial market sources are anti-bot/SPA-blocked.
-> See STATUS.md §11 "Phase 1D market sources blocked" for full probe findings.
+> Phases 1A–1E are all done and merged to main. 96 unit tests green, typecheck clean.
+> The data pipeline is built end-to-end: foundation/spine, scoring + supporting
+> sources, market-intel adapters (live sources blocked, graceful), and hardening.
 
 ---
 
-## The situation (2026-05-29)
+## What's done (Phase 1)
 
-Phase 1D adapters/parsers/matchers/scoring are built and unit-tested. But the live
-sources can't be scraped with self-hosted FireCrawl (Akamai/Cloudflare/SPA):
-LoopNet, Crexi, Red Atlas, PR Sotheby's all blocked; PRIDCO/Dorado thin; CRIM
-credential-blocked. Pipeline degrades gracefully (availability score = 0 with no
-market data — already the case after 1C).
+- **1A/1B** foundation + spine (MIPR + CRIM scrapers, schema, schedules)
+- **1C** scoring engine + Census/DTOP/OSM/Places (Dorado smoke passed)
+- **1D** listings/auctions/POT adapters — code complete; live sources anti-bot/SPA-blocked (STATUS §11), adapters return empty gracefully
+- **1E** Zod payload validation, health.check-staleness + cron.weekly-health, notify.changes, queue/retry/idempotency audit, free-tier budget guard
 
-## Decision pending (operator)
+8 of 10 Trigger.dev schedules in use. Test suite: 96 green.
 
-- **Option 1 (recommended):** Treat live market-sourcing as a documented blocker
-  (like CRIM). Merge `phase-1d-market` to main (code is correct + ready when a
-  source opens), then move to **Phase 1E (hardening)** — no external-source deps.
-- **Option 2:** Invest now in cracking 1–2 sources via official APIs or a
-  stealth/residential-proxy scraping provider (cost + setup).
-- **Option 3:** Keep branch unmerged until a source works.
+## Optional operator follow-ups (not blocking)
 
-## If Option 1 chosen — remaining close-out
+1. **Deploy 1C–1E to Trigger.dev** so the new schedules run in production:
+   `cd apps/pipeline && pnpm trigger:deploy`
+2. **Dashboard smoke** (optional confidence check) via `pnpm trigger:dev`:
+   - `health.check-staleness` (no payload) → `{ staleCount, stale[], spineAlert:false }`
+   - `notify.changes` `{}` → `{ total, byType }` (DB currently has 195 new_parcel + 2 zoning_change)
+   - `scrape.census-dataset` with `{}` → should error clearly: `[scrape.census-dataset] invalid payload — municipioCode: ...`
 
-- Merge `phase-1d-market` → main.
-- (Optional) deploy: `cd apps/pipeline && pnpm trigger:deploy`.
-- Start Phase 1E: write the plan doc (detail in spec addendum §4), then execute
-  (Zod payload validation, health/staleness, notify.changes, queue/retry audit).
+## Standing blockers (documented, non-blocking — STATUS §11)
 
-## Notes
+- **CRIM credentials** — tax data + subastas; register MI CRIM account.
+- **Market-source access** — listings/auctions need official APIs or stealth/proxy scraping.
 
-- ANTHROPIC_API_KEY is set in .env (POT extraction ready, but no POT source crawled yet).
-- Phase 1E plan doc still unwritten.
+## Next milestone — Phase 2 (Team Dashboard)
+
+`dashboard.executivecarwashpr.com` — Next.js 15 on Vercel, Supabase Auth (magic link +
+email allowlist), MapLibre GL + PMTiles, shadcn/ui, DD pipeline kanban, parcel shortlist,
+change-log feed, admin tools. Needs its own spec + plan (base spec §11 has the design).
