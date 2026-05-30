@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { ListingSourcePayload, parsePayload } from "../../shared/payload-schemas";
 import { db } from "@cw/db";
 import { listings } from "@cw/db/schema";
 import { FireCrawlClient } from "../../adapters/firecrawl-client";
@@ -20,7 +21,8 @@ export const scrapeListingsSource = task({
   id: "scrape.listings-source",
   queue: firecrawlQueue,
   retry: slowRetry,
-  run: async (payload: Payload) => {
+  run: async (rawPayload: unknown) => {
+    const payload = parsePayload(ListingSourcePayload, rawPayload, "scrape.listings-source");
     const baseUrl = process.env.FIRECRAWL_BASE_URL;
     if (!baseUrl) throw new Error("FIRECRAWL_BASE_URL is not configured");
     const fc = new FireCrawlClient(baseUrl, process.env.FIRECRAWL_API_KEY ?? null);

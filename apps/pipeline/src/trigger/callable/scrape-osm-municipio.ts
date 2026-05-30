@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { MunicipioPayload, parsePayload } from "../../shared/payload-schemas";
 import { db } from "@cw/db";
 import { competitors, trafficSegments } from "@cw/db/schema";
 import { getMunicipioByCode } from "@cw/config";
@@ -14,7 +15,8 @@ export const scrapeOsmMunicipio = task({
   id: "scrape.osm-municipio",
   queue: overpassQueue,
   retry: standardRetry,
-  run: async (payload: Payload) => {
+  run: async (rawPayload: unknown) => {
+    const payload = parsePayload(MunicipioPayload, rawPayload, "scrape.osm-municipio");
     const municipio = getMunicipioByCode(payload.municipioCode);
     if (!municipio) throw new Error(`Unknown municipio '${payload.municipioCode}'`);
 

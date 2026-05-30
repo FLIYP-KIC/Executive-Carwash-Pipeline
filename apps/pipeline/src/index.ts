@@ -15,3 +15,6 @@ export { discoverPotMunicipio } from "./trigger/callable/discover-pot-municipio.
 export { extractPotSource } from "./trigger/callable/extract-pot-source.js";
 export { weeklyMarket } from "./trigger/scheduled/weekly-market.js";
 export { dailyPot } from "./trigger/scheduled/daily-pot.js";
+export { healthCheckStaleness } from "./trigger/callable/health-check-staleness.js";
+export { weeklyHealth } from "./trigger/scheduled/weekly-health.js";
+export { notifyChanges } from "./trigger/callable/notify-changes.js";

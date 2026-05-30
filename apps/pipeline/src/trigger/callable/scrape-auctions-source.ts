@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { AuctionSourcePayload, parsePayload } from "../../shared/payload-schemas";
 import { db } from "@cw/db";
 import { auctionEvents } from "@cw/db/schema";
 import { CrimSubastasAdapter } from "../../adapters/auctions/crim-subastas-adapter";
@@ -14,7 +15,8 @@ export const scrapeAuctionsSource = task({
   id: "scrape.auctions-source",
   queue: firecrawlQueue,
   retry: heavyRetry, // PDF parsing is the heavy profile
-  run: async (payload: { source: Source }) => {
+  run: async (rawPayload: unknown) => {
+    const payload = parsePayload(AuctionSourcePayload, rawPayload, "scrape.auctions-source");
     const adapters: Record<Source, { fetchAuctions(): Promise<AuctionRow[]> }> = {
       crim_subastas: new CrimSubastasAdapter({
         username: process.env.CRIM_PORTAL_USERNAME,

@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { MunicipioPayload, parsePayload } from "../../shared/payload-schemas";
 import { db } from "@cw/db";
 import { potSources } from "@cw/db/schema";
 import { getMunicipioByCode } from "@cw/config";
@@ -19,7 +20,8 @@ export const discoverPotMunicipio = task({
   id: "discover.pot-municipio",
   queue: firecrawlQueue,
   retry: slowRetry,
-  run: async (payload: { municipioCode: string }) => {
+  run: async (rawPayload: unknown) => {
+    const payload = parsePayload(MunicipioPayload, rawPayload, "discover.pot-municipio");
     const municipio = getMunicipioByCode(payload.municipioCode);
     if (!municipio) throw new Error(`Unknown municipio '${payload.municipioCode}'`);
     const site = MUNI_SITES[municipio.code];

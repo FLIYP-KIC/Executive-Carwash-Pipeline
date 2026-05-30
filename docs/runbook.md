@@ -66,14 +66,53 @@ ORDER BY municipio_code, lot_tier;
 
 ---
 
+## How to run scoring for one municipio (or all)
+
+1. Trigger.dev dashboard → `score.compute-batch` → **Test**.
+2. Payload: `{ "municipioCode": "DORADO" }` (omit `municipioCode` to score all active parcels).
+3. Then run `score.rollups` (no payload) to refresh `municipio_rollups`.
+4. Inspect: `SELECT lot_score, traffic_score, demographics_score, competition_score, availability_score, composite_score FROM scores ORDER BY scored_at DESC LIMIT 5;`
+
+Scoring is append-only and version-stamped (`scoring_version`). Re-running adds new rows; rollups/dashboards read the latest per parcel.
+
+## How to refresh supporting data (Census / traffic / competitors)
+
+| Need | Task | Payload |
+|---|---|---|
+| Census demographics | `scrape.census-dataset` | `{ "municipioCode": "DORADO" }` |
+| DTOP AADT traffic | `scrape.dtop-aadt` | none (skips gracefully if `DTOP_AADT_LAYER_URL` empty) |
+| OSM roads + car-wash POIs | `scrape.osm-municipio` | `{ "municipioCode": "DORADO" }` |
+| Google Places competitors | `scrape.places-municipio` | `{ "municipioCode": "DORADO" }` |
+
+Or run `cron.monthly-data` (Census + DTOP) and `cron.weekly-poi` (OSM + Places) to refresh all 10 at once.
+
+## How to read the health check
+
+1. Trigger.dev dashboard → `health.check-staleness` → **Test** (no payload).
+2. Output: `{ staleCount, stale: [pipelineNames], spineAlert }`.
+   - `spineAlert: true` means `cron.weekly-spine` failed on its **2 most recent** runs — the parcel spine is at risk; investigate MIPR/SIGE immediately.
+   - `stale` lists pipelines whose last success is older than their cadence allows.
+
+## Market sources (listings / auctions / POT) are blocked
+
+The listing/auction adapters are built and tested but the **live sources are anti-bot/SPA-blocked** (LoopNet/Crexi/Red Atlas/Sotheby's) — see `STATUS.md §11`. The adapters return empty results gracefully, so `scrape.listings-source` / `scrape.auctions-source` report `0` and availability scores stay 0. This is expected, not a failure. To re-enable later: supply working access (official API key or a stealth/residential-proxy endpoint); matchers + scoring already consume whatever lands in `listings` / `auction_events`.
+
+---
+
 ## Scheduled tasks
 
-| Task | Schedule | What it does |
+| Task | Schedule (AST) | What it does |
 |---|---|---|
-| `cron.weekly-spine` | Sundays 04:00 AST | MIPR full refresh (all 10) + CRIM delta (P2) |
-| `cron.daily-p1` | Daily 04:00 AST | CRIM delta refresh for P1 municipios only |
+| `cron.weekly-spine` | Sundays 04:00 | MIPR full refresh (all 10) + CRIM delta (P2) |
+| `cron.daily-p1` | Daily 04:00 | CRIM delta refresh for P1 municipios |
+| `cron.daily-scoring` | Daily 06:00 | `score.compute-batch` → `score.rollups` → `notify.changes` |
+| `cron.monthly-data` | 1st @ 03:00 | Census ACS + DTOP AADT refresh (all 10) |
+| `cron.weekly-poi` | Sundays 05:00 | OSM roads/POIs + Google Places (all 10) |
+| `cron.weekly-market` | Sundays 06:00 | listings + auctions + POT discovery + matchers |
+| `cron.daily-pot` | Daily 05:00 | re-fetch active POT sources (hash-gated extract) |
+| `cron.weekly-health` | Mondays 09:00 | staleness + spine-privilege summary |
 
-**To pause/resume:** Trigger.dev dashboard → Schedules → toggle.
+**8 of 10** Trigger.dev free-tier schedules used. **To pause/resume:** dashboard → Schedules → toggle.
 
 ---
 
@@ -121,8 +160,9 @@ curl -s -X POST -H "Content-Type: application/json" \
 
 | Issue | Status | Notes |
 |---|---|---|
+| Market sources anti-bot/SPA-blocked (listings/auctions) | 🔴 Blocked | See STATUS.md §11 — adapters return empty gracefully; needs API/proxy access |
 | CRIM data source decommissioned | 🔴 Blocked | See STATUS.md §11 — needs MI CRIM credentials |
-| FireCrawl not reachable from Trigger.dev cloud | 🟡 Pre-deploy | Expose via Tailscale or cloudflared before Task 33 |
-| Trigger.dev v3 → v4 migration | 🟢 Deferred | CLI nags about v4; defer to Phase 1E |
+| FireCrawl not reachable from Trigger.dev cloud | 🟡 Pre-deploy | Expose via Tailscale or cloudflared before deploying |
+| Trigger.dev v3 → v4 migration | 🟢 Done | Completed in Phase 1B (v4.4.6) |
 | CRIM hCaptcha pages | 🟢 Handled | Slow-retry profile absorbs intermittent blocks |
 | MIPR layer URL change | 🟢 Recoverable | Update `MIPR_LAYER_URL` env var if SIGE restructures |

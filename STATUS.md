@@ -37,9 +37,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | Phase 1D — **CODE COMPLETE ✅** (live sources blocked, §11); Phase 1E next |
-| **Last completed task** | Phase 1D merged to main (Tasks 55-67). 87 tests green. Live market sources anti-bot/SPA-blocked → graceful placeholders (return []/0), documented §11. |
-| **Next task** | **Phase 1E — Hardening** (Zod payload validation, health/staleness, notify.changes, queue/retry audit). Plan: `docs/superpowers/plans/2026-05-29-phase-1e-hardening-and-handoff.md`. |
+| **Active phase** | **Phase 1 COMPLETE ✅** (1A–1E done); Phase 2 (dashboard) next |
+| **Last completed task** | Phase 1E hardening (Tasks 69-78): Zod payload validation on all callables, health.check-staleness + cron.weekly-health, notify.changes, queue/retry/idempotency audit, free-tier budget guard. 96 tests green. |
+| **Next task** | **Phase 2 — Team Dashboard** (`dashboard.executivecarwashpr.com`, Next.js 15 + Supabase Auth + MapLibre). Separate plan to be written. Optional: operator deploy of 1E (`pnpm trigger:deploy`). |
 | **Last update** | 2026-05-29 |
 
 ### What just happened
@@ -259,10 +259,24 @@ Plan: `docs/superpowers/plans/2026-05-29-phase-1d-market-intelligence.md`
 **Live data:** blocked by anti-bot/SPA on all commercial sources (§11). Adapters
 return `[]`/0 gracefully — pipeline unaffected, availability scores 0 until unblocked.
 
-### Phase 1E — Hardening (planned)
-Zod payload validation, `health.check-staleness` + `cron.weekly-health`,
-`notify.changes`, queue/retry + idempotency audit, free-tier budget check, smoke
-matrix, runbook/README extension, demo. Plan: `docs/superpowers/plans/2026-05-29-phase-1e-hardening-and-handoff.md`. (Trigger.dev v4 migration already done in 1B.)
+### Phase 1E — Hardening (Tasks 69-78) ✅ Complete
+Plan: `docs/superpowers/plans/2026-05-29-phase-1e-hardening-and-handoff.md`
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 69 | Shared Zod payload schemas + clear-error parser (TDD) | ✅ | fixes opaque `UNDEFINED_VALUE` |
+| 70 | Validate all 11 callable payloads | ✅ | `parsePayload(schema, raw, taskId)` |
+| 71 | Staleness + spine-privilege evaluator (TDD) | ✅ | |
+| 72 | `health.check-staleness` + `cron.weekly-health` | ✅ | 8th schedule |
+| 73 | Change-digest builder + `notify.changes` (TDD) | ✅ | email deferred to M2 |
+| 74 | Emit change digest at end of daily scoring | ✅ | |
+| 75 | Queue/retry/idempotency audit | ✅ | all aligned; added keys to daily-scoring + weekly-health |
+| 76 | Free-tier budget guard test | ✅ | asserts ≤10 schedules (currently 8) |
+| 77 | Runbook + README extension | ✅ | |
+| 78 | Local verify + STATUS close + merge | ✅ | health/notify SQL verified vs live DB; dashboard smoke + deploy = operator |
+
+**Test totals (through 1E):** 96 vitest tests, all green. Typecheck clean.
+**Trigger.dev v4 migration:** already done in 1B (not a 1E task).
 
 ### Phase 2 (planned, separate plan)
 - Dashboard at `dashboard.executivecarwashpr.com` — Next.js 15 on Vercel, Supabase Auth (magic link, email allowlist), MapLibre GL + PMTiles, shadcn/ui, DD pipeline Kanban, parcel shortlist, change-log feed, admin tools
@@ -500,4 +514,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-29 by Claude (Phase 1D code complete + merged — Tasks 55-67, 87 tests green; live market sources anti-bot/SPA-blocked → graceful placeholders, documented §11; next: Phase 1E hardening).*
+*Last updated: 2026-05-29 by Claude (PHASE 1 COMPLETE — 1A–1E done; Phase 1E hardening Tasks 69-78: Zod validation, health/staleness, notify.changes, audits; 96 tests green; health/notify SQL verified vs live DB. Standing blockers: CRIM credentials + market-source access (§11). Next: Phase 2 dashboard).*

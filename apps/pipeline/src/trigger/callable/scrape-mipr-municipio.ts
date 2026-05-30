@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { MunicipioPayload, parsePayload } from "../../shared/payload-schemas";
 import { inArray } from "drizzle-orm";
 import { db } from "@cw/db";
 import { parcels, changeLog } from "@cw/db/schema";
@@ -25,7 +26,8 @@ export const scrapeMiprMunicipio = task({
   id: "scrape.mipr-municipio",
   queue: arcgisQueue,
   retry: standardRetry,
-  run: async (payload: Payload): Promise<Result> => {
+  run: async (rawPayload: unknown): Promise<Result> => {
+    const payload = parsePayload(MunicipioPayload, rawPayload, "scrape.mipr-municipio");
     const baseUrl = process.env.MIPR_LAYER_URL;
     if (!baseUrl) {
       throw new Error("MIPR_LAYER_URL is not configured");

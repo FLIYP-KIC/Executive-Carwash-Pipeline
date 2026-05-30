@@ -1,4 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk";
+import { MunicipioPayload, parsePayload } from "../../shared/payload-schemas";
 import { db } from "@cw/db";
 import { censusBlockgroups } from "@cw/db/schema";
 import { getMunicipioByCode, ACS_BASE_URL, ACS_ALL_VARS, countyFromFips } from "@cw/config";
@@ -20,7 +21,8 @@ export const scrapeCensusDataset = task({
   id: "scrape.census-dataset",
   queue: censusQueue,
   retry: standardRetry,
-  run: async (payload: Payload): Promise<Result> => {
+  run: async (rawPayload: unknown): Promise<Result> => {
+    const payload = parsePayload(MunicipioPayload, rawPayload, "scrape.census-dataset");
     const apiKey = process.env.CENSUS_API_KEY;
     const tigerUrl = process.env.CENSUS_TIGERWEB_BG_URL;
     if (!apiKey) throw new Error("CENSUS_API_KEY is not configured");
