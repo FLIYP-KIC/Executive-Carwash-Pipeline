@@ -320,6 +320,7 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-29 | `scrape.osm-municipio` | `{municipioCode:"DORADO"}` | ✅ `{roads:342, competitors:1}` | First attempt 406 (missing UA); fixed by adding `User-Agent`/`Accept` headers. |
 | 2026-05-29 | `score.compute-batch` | `{municipioCode:"DORADO"}` | ✅ `{scored:183}` | composite min20/avg32/max52; traffic min0/avg15/max55 (OSM road class, no AADT). |
 | 2026-05-29 | `score.rollups` | `{}` | ✅ `{written:1}` | DORADO: 183 viable, median composite 26, top 44. |
+| 2026-05-30 | **deploy** (1C–1E) | `pnpm trigger:deploy` | ✅ Version `20260530.1`, **26 tasks** (8 schedules) | Trigger.dev v4.4.6. Deployment `yv5hd6t6`. |
 
 ---
 
