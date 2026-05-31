@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ const SHORTLIST = "shortlist";
 export function TagChips({ catastro, tags }: { catastro: string; tags: string[] }) {
   const [pending, setPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const isShortlisted = tags.includes(SHORTLIST);
   const otherTags = tags.filter((t) => t !== SHORTLIST);
 
@@ -19,6 +21,7 @@ export function TagChips({ catastro, tags }: { catastro: string; tags: string[] 
     setPending(true);
     if (isShortlisted) await removeTag(catastro, SHORTLIST);
     else await addTag(catastro, SHORTLIST);
+    router.refresh();
     setPending(false);
   }
 
@@ -28,7 +31,13 @@ export function TagChips({ catastro, tags }: { catastro: string; tags: string[] 
     setPending(true);
     await addTag(catastro, v);
     if (inputRef.current) inputRef.current.value = "";
+    router.refresh();
     setPending(false);
+  }
+
+  async function deleteTag(tag: string) {
+    await removeTag(catastro, tag);
+    router.refresh();
   }
 
   return (
@@ -51,7 +60,7 @@ export function TagChips({ catastro, tags }: { catastro: string; tags: string[] 
             key={t}
             variant="secondary"
             className="cursor-pointer"
-            onClick={() => removeTag(catastro, t)}
+            onClick={() => deleteTag(t)}
           >
             {t} ✕
           </Badge>

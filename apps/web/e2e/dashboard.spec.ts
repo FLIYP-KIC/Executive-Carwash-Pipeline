@@ -44,3 +44,33 @@ test("clicking a parcel row opens the detail page with a score breakdown", async
   await expect(page).toHaveURL(/\/parcels\/.+/);
   await expect(page.getByRole("heading", { name: "Score breakdown" })).toBeVisible();
 });
+
+test("workflow: add a note, shortlist, then see them in shortlist + activity", async ({ page }) => {
+  await login(page);
+  await page.goto("/parcels");
+  await page.locator("tbody tr").first().click();
+  await expect(page).toHaveURL(/\/parcels\/.+/);
+  const catastro = page.url().split("/parcels/")[1];
+
+  // Add a note (scope the Add button to the notes form)
+  const noteText = `e2e note ${Date.now()}`;
+  const noteForm = page.locator("form").filter({ has: page.getByPlaceholder("Add a note…") });
+  await noteForm.getByPlaceholder("Add a note…").fill(noteText);
+  await noteForm.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText(noteText)).toBeVisible();
+
+  // Shortlist (idempotent: only toggle on if currently off)
+  const shortlistBtn = page.getByRole("button", { name: /Shortlist/ });
+  if ((await shortlistBtn.innerText()).includes("☆")) {
+    await shortlistBtn.click();
+  }
+  await expect(page.getByRole("button", { name: /Shortlisted/ })).toBeVisible();
+
+  // Shortlist view shows the parcel
+  await page.goto("/shortlist");
+  await expect(page.getByText(catastro, { exact: true })).toBeVisible();
+
+  // Activity feed shows the note
+  await page.goto("/activity");
+  await expect(page.getByText(noteText)).toBeVisible();
+});

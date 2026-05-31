@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,6 +20,7 @@ export function DdControl({
   catastro: string;
   currentStage: string | null;
 }) {
+  const router = useRouter();
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between">
@@ -26,7 +28,12 @@ export function DdControl({
         <Badge variant="secondary">{currentStage ?? "Not started"}</Badge>
       </div>
       <div className="mt-3">
-        <Select onValueChange={(v) => moveDdStage(catastro, String(v))}>
+        <Select
+          onValueChange={async (v) => {
+            await moveDdStage(catastro, String(v));
+            router.refresh();
+          }}
+        >
           <SelectTrigger className="w-full">
             <SelectValue placeholder="Move to stage…" />
           </SelectTrigger>

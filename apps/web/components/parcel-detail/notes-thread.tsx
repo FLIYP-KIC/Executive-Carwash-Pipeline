@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { addNote } from "@/app/(dashboard)/parcels/[catastro]/actions";
@@ -14,6 +15,7 @@ export interface Note {
 
 export function NotesThread({ catastro, notes }: { catastro: string; notes: Note[] }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   return (
     <Card className="p-5">
       <h2 className="text-lg font-medium">Notes</h2>
@@ -22,6 +24,7 @@ export function NotesThread({ catastro, notes }: { catastro: string; notes: Note
         action={async (fd) => {
           await addNote(catastro, fd);
           formRef.current?.reset();
+          router.refresh();
         }}
         className="mt-3 flex gap-2"
       >

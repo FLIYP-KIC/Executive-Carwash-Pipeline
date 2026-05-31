@@ -8,6 +8,17 @@ ALTER TABLE public.parcel_notes DROP CONSTRAINT IF EXISTS parcel_notes_author_te
 ALTER TABLE public.parcel_tags  DROP CONSTRAINT IF EXISTS parcel_tags_added_by_team_members_email_fk;
 ALTER TABLE public.dd_stages    DROP CONSTRAINT IF EXISTS dd_stages_assigned_to_team_members_email_fk;
 
+-- ── SELECT policies (Phase 2A's RLS pass omitted these 3 workflow tables) ──
+ALTER TABLE public.parcel_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.parcel_tags  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dd_stages    ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS parcel_notes_sel ON public.parcel_notes;
+DROP POLICY IF EXISTS parcel_tags_sel  ON public.parcel_tags;
+DROP POLICY IF EXISTS dd_stages_sel    ON public.dd_stages;
+CREATE POLICY parcel_notes_sel ON public.parcel_notes FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY parcel_tags_sel  ON public.parcel_tags  FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY dd_stages_sel    ON public.dd_stages    FOR SELECT TO anon, authenticated USING (true);
+
 -- ── parcel_notes write policies ────────────────────────────────────────────
 DROP POLICY IF EXISTS parcel_notes_ins ON public.parcel_notes;
 DROP POLICY IF EXISTS parcel_notes_upd ON public.parcel_notes;
