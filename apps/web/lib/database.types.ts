@@ -902,6 +902,19 @@ export type Database = {
         Returns: Json
       }
       traffic_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
+      scrape_runs_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          age_hours: number | null
+          finished_at: string | null
+          pipeline_name: string
+          records_changed: number | null
+          records_failed: number | null
+          records_in: number | null
+          started_at: string
+          status: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
