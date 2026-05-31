@@ -40,6 +40,7 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | **Active phase** | **Phase 2A ✅** (dashboard foundation done); Phase 2B (map + parcel detail) next |
 | **Last completed task** | **Phase 2A — dashboard foundation** (2026-05-30). `apps/web` Next.js 15 + passcode auth + Supabase anon reads + RLS + `latest_rollups()` RPC. Municipios view + Parcels filterable table with URL filters. 105 tests green (98 pipeline + 7 web). 3/3 Playwright smokes passed. |
 | **Next task** | **Phase 2B** — MapLibre map on `/parcels` synced to filters, `parcels_geojson` RPC, Parcel Detail page with mini-map + 5-dimension score breakdown. |
+| **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md` — cross-session progress, locked decisions, cold-start facts. Read it before any Phase 2 work. |
 | **Last update** | 2026-05-30 |
 
 ### What just happened
