@@ -37,9 +37,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | **Phase 2C ✅** (workflow: notes/tags/shortlist/DD/activity done); Phase 2D (listings + admin + deploy) next |
-| **Last completed task** | **Phase 2C — workflow & DD** (2026-05-31). Parcel notes, tags + shortlist toggle, DD-stage control, DD kanban (view 6), shortlist (view 5), activity feed (view 7). Name-picker attribution (cookie). Write RLS + `activity_feed()` RPC. 116 tests green (98 pipeline + 18 web). 6/6 Playwright incl. note→shortlist→activity round-trip. Merged to main. |
-| **Next task** | **Phase 2D** — Listings & Auctions (view 4), Admin Health + manual Trigger re-run (view 8), Admin Team CRUD (view 9), Admin Scoring preview (view 10), then Vercel deploy + DNS. |
+| **Active phase** | **Phase 2 COMPLETE ✅** (2A–2D, all 10 views). Only remaining step: live Vercel deploy + DNS (operator). |
+| **Last completed task** | **Phase 2D — listings, admin & deploy prep** (2026-05-31). Listings & Auctions (view 4), Admin Health + Trigger re-run (view 8), Team roster feeding the name picker (view 9), Scoring re-rank preview (view 10). `scrape_runs_summary()` RPC + team_members write RLS. `vercel.json`. 121 tests green (98 pipeline + 23 web). 10/10 Playwright. Build clean. Merged to main. |
+| **Next task** | **Vercel deploy** of `apps/web` to `dashboard.executivecarwashpr.com` (operator: project link + env vars + CNAME). Then Phase 2 is fully shipped. |
 | **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md` — cross-session progress, locked decisions, cold-start facts. Read it before any Phase 2 work. |
 | **Last update** | 2026-05-31 |
 
@@ -330,6 +330,7 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-30 | **dashboard Phase 2A** (local) | passcode=ExecutiveDashboard | ✅ 3/3 Playwright smokes: redirect→login, wrong passcode error, correct passcode→Municipios (DORADO: 183 viable, median 34, top 52). Parcels table renders 183 rows. | Phase 2A smoke. |
 | 2026-05-30 | **dashboard Phase 2B** (local) | passcode + RPCs | ✅ 5/5 Playwright: 2A three + map canvas mounts + row→detail score breakdown. RPCs verified: parcels_geojson(DORADO)=183, competitors=17, traffic=342, parcel_detail composite=33. `pnpm build` clean. | Phase 2B smoke. |
 | 2026-05-31 | **dashboard Phase 2C** (local) | passcode + writes | ✅ 6/6 Playwright incl. note→shortlist→activity round-trip. Caught + fixed missing anon SELECT RLS on workflow tables (2A omitted them). `activity_feed()`=197 pipeline rows. 116 tests green; `pnpm build` clean. | Phase 2C smoke. |
+| 2026-05-31 | **dashboard Phase 2D** (local) | passcode + admin | ✅ 10/10 Playwright (listings tabs, admin health/scoring/team). `scrape_runs_summary()`=3 pipelines. 121 tests green; `pnpm build` clean (all 10 routes). All 10 views built. | Phase 2D smoke. Vercel deploy = operator step. |
 
 ---
 
@@ -524,4 +525,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-31 by Claude (PHASE 2C COMPLETE — workflow shipped; parcel notes, tags + shortlist, DD-stage control + kanban (view 6), shortlist (view 5), activity feed (view 7); name-picker attribution via cookie; write RLS + activity_feed() RPC; 116 tests green (98 pipeline + 18 web); 6/6 Playwright incl. note->shortlist->activity; merged to main. Next: Phase 2D listings + admin + Vercel deploy).*
+*Last updated: 2026-05-31 by Claude (PHASE 2 COMPLETE — all 10 dashboard views shipped (2A foundation/auth, 2B map+detail, 2C workflow, 2D listings+admin); 6 read RPCs + write RLS; 121 tests green (98 pipeline + 23 web); 10/10 Playwright; build clean; merged to main. Remaining: live Vercel deploy to dashboard.executivecarwashpr.com (operator: project link + env + CNAME)).*
