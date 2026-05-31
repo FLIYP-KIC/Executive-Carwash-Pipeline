@@ -37,9 +37,9 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | **Phase 2A ✅** (dashboard foundation done); Phase 2B (map + parcel detail) next |
-| **Last completed task** | **Phase 2A — dashboard foundation** (2026-05-30). `apps/web` Next.js 15 + passcode auth + Supabase anon reads + RLS + `latest_rollups()` RPC. Municipios view + Parcels filterable table with URL filters. 105 tests green (98 pipeline + 7 web). 3/3 Playwright smokes passed. |
-| **Next task** | **Phase 2B** — MapLibre map on `/parcels` synced to filters, `parcels_geojson` RPC, Parcel Detail page with mini-map + 5-dimension score breakdown. |
+| **Active phase** | **Phase 2B ✅** (map + parcel detail done); Phase 2C (workflow: notes/tags/shortlist/DD/activity) next |
+| **Last completed task** | **Phase 2B — map & parcel detail** (2026-05-30). MapLibre map on `/parcels` (composite-colored polygons + competitor/traffic toggles), 5 sortable dimension-score columns, Parcel Detail page (mini-map + 5-dim score breakdown). 4 map/detail RPCs. 109 tests green (98 pipeline + 11 web). 5/5 Playwright. Merged to main. |
+| **Next task** | **Phase 2C** — workflow writes: parcel notes, tags + shortlist, DD-stage kanban, activity feed. Needs write RLS policies (helpers already written in spec) + `activity_feed()` RPC. |
 | **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md` — cross-session progress, locked decisions, cold-start facts. Read it before any Phase 2 work. |
 | **Last update** | 2026-05-30 |
 
@@ -328,6 +328,7 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-30 | `scrape.census-dataset` (prod) | `{}` | ✅ **rejected**: `[scrape.census-dataset] invalid payload — municipioCode: Required` | Phase 1E Zod validation confirmed. |
 | 2026-05-30 | `scrape.census-dataset` (prod) | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:22, recordsUpserted:22}` | Prod env vars (TIGERweb) working. |
 | 2026-05-30 | **dashboard Phase 2A** (local) | passcode=ExecutiveDashboard | ✅ 3/3 Playwright smokes: redirect→login, wrong passcode error, correct passcode→Municipios (DORADO: 183 viable, median 34, top 52). Parcels table renders 183 rows. | Phase 2A smoke. |
+| 2026-05-30 | **dashboard Phase 2B** (local) | passcode + RPCs | ✅ 5/5 Playwright: 2A three + map canvas mounts + row→detail score breakdown. RPCs verified: parcels_geojson(DORADO)=183, competitors=17, traffic=342, parcel_detail composite=33. `pnpm build` clean. | Phase 2B smoke. |
 
 ---
 
@@ -522,4 +523,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-30 by Claude (PHASE 2A COMPLETE — dashboard foundation shipped; apps/web Next.js 15 + passcode auth + Supabase anon reads + RLS + latest_rollups() RPC; Municipios + Parcels views; 105 tests green (98 pipeline + 7 web); 3/3 Playwright smokes passed. Next: Phase 2B map + parcel detail).*
+*Last updated: 2026-05-30 by Claude (PHASE 2B COMPLETE — map + parcel detail shipped; MapLibre map on /parcels (composite-colored polygons, competitor/traffic toggles), 5 sortable dimension-score columns, parcel detail page w/ mini-map + score breakdown; 4 map/detail RPCs; 109 tests green (98 pipeline + 11 web); 5/5 Playwright; merged to main. Next: Phase 2C workflow — notes/tags/shortlist/DD/activity).*
