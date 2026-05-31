@@ -5,6 +5,9 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScoreBreakdown, type ScoreRow } from "@/components/parcel-detail/score-breakdown";
 import { ParcelMiniMap } from "@/components/parcel-detail/parcel-mini-map";
+import { NotesThread, type Note } from "@/components/parcel-detail/notes-thread";
+import { TagChips } from "@/components/parcel-detail/tag-chips";
+import { DdControl } from "@/components/parcel-detail/dd-control";
 
 interface ParcelDetail {
   parcel: {
@@ -41,6 +44,25 @@ export default async function ParcelDetailPage({
   const detail = data as unknown as ParcelDetail | null;
   if (!detail || !detail.parcel) notFound();
   const p = detail.parcel;
+
+  const [notesRes, tagsRes, ddRes] = await Promise.all([
+    supabase
+      .from("parcel_notes")
+      .select("id, author, body, created_at")
+      .eq("catastro", catastro)
+      .order("created_at", { ascending: false }),
+    supabase.from("parcel_tags").select("tag").eq("catastro", catastro),
+    supabase
+      .from("dd_stages")
+      .select("stage, entered_at")
+      .eq("catastro", catastro)
+      .is("exited_at", null)
+      .order("entered_at", { ascending: false })
+      .limit(1),
+  ]);
+  const notes = (notesRes.data ?? []) as Note[];
+  const tags = (tagsRes.data ?? []).map((t) => t.tag);
+  const currentStage = ddRes.data?.[0]?.stage ?? null;
 
   const fmt = (n: number | null | undefined, prefix = "") =>
     n == null ? "—" : `${prefix}${Number(n).toLocaleString()}`;
@@ -95,6 +117,14 @@ export default async function ParcelDetailPage({
         </div>
 
         <ScoreBreakdown score={detail.score} />
+      </div>
+
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <div className="space-y-6">
+          <TagChips catastro={p.catastro} tags={tags} />
+          <DdControl catastro={p.catastro} currentStage={currentStage} />
+        </div>
+        <NotesThread catastro={p.catastro} notes={notes} />
       </div>
     </section>
   );

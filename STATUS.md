@@ -37,11 +37,11 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | **Phase 2B ✅** (map + parcel detail done); Phase 2C (workflow: notes/tags/shortlist/DD/activity) next |
-| **Last completed task** | **Phase 2B — map & parcel detail** (2026-05-30). MapLibre map on `/parcels` (composite-colored polygons + competitor/traffic toggles), 5 sortable dimension-score columns, Parcel Detail page (mini-map + 5-dim score breakdown). 4 map/detail RPCs. 109 tests green (98 pipeline + 11 web). 5/5 Playwright. Merged to main. |
-| **Next task** | **Phase 2C** — workflow writes: parcel notes, tags + shortlist, DD-stage kanban, activity feed. Needs write RLS policies (helpers already written in spec) + `activity_feed()` RPC. |
+| **Active phase** | **Phase 2C ✅** (workflow: notes/tags/shortlist/DD/activity done); Phase 2D (listings + admin + deploy) next |
+| **Last completed task** | **Phase 2C — workflow & DD** (2026-05-31). Parcel notes, tags + shortlist toggle, DD-stage control, DD kanban (view 6), shortlist (view 5), activity feed (view 7). Name-picker attribution (cookie). Write RLS + `activity_feed()` RPC. 116 tests green (98 pipeline + 18 web). 6/6 Playwright incl. note→shortlist→activity round-trip. Merged to main. |
+| **Next task** | **Phase 2D** — Listings & Auctions (view 4), Admin Health + manual Trigger re-run (view 8), Admin Team CRUD (view 9), Admin Scoring preview (view 10), then Vercel deploy + DNS. |
 | **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md` — cross-session progress, locked decisions, cold-start facts. Read it before any Phase 2 work. |
-| **Last update** | 2026-05-30 |
+| **Last update** | 2026-05-31 |
 
 ### What just happened
 - ✅ Built FireCrawl client, CRIM HTML parser, `scrape.crim-parcel`, `scrape.crim-municipio` (Tasks 26-29)
@@ -329,6 +329,7 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-30 | `scrape.census-dataset` (prod) | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:22, recordsUpserted:22}` | Prod env vars (TIGERweb) working. |
 | 2026-05-30 | **dashboard Phase 2A** (local) | passcode=ExecutiveDashboard | ✅ 3/3 Playwright smokes: redirect→login, wrong passcode error, correct passcode→Municipios (DORADO: 183 viable, median 34, top 52). Parcels table renders 183 rows. | Phase 2A smoke. |
 | 2026-05-30 | **dashboard Phase 2B** (local) | passcode + RPCs | ✅ 5/5 Playwright: 2A three + map canvas mounts + row→detail score breakdown. RPCs verified: parcels_geojson(DORADO)=183, competitors=17, traffic=342, parcel_detail composite=33. `pnpm build` clean. | Phase 2B smoke. |
+| 2026-05-31 | **dashboard Phase 2C** (local) | passcode + writes | ✅ 6/6 Playwright incl. note→shortlist→activity round-trip. Caught + fixed missing anon SELECT RLS on workflow tables (2A omitted them). `activity_feed()`=197 pipeline rows. 116 tests green; `pnpm build` clean. | Phase 2C smoke. |
 
 ---
 
@@ -523,4 +524,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-30 by Claude (PHASE 2B COMPLETE — map + parcel detail shipped; MapLibre map on /parcels (composite-colored polygons, competitor/traffic toggles), 5 sortable dimension-score columns, parcel detail page w/ mini-map + score breakdown; 4 map/detail RPCs; 109 tests green (98 pipeline + 11 web); 5/5 Playwright; merged to main. Next: Phase 2C workflow — notes/tags/shortlist/DD/activity).*
+*Last updated: 2026-05-31 by Claude (PHASE 2C COMPLETE — workflow shipped; parcel notes, tags + shortlist, DD-stage control + kanban (view 6), shortlist (view 5), activity feed (view 7); name-picker attribution via cookie; write RLS + activity_feed() RPC; 116 tests green (98 pipeline + 18 web); 6/6 Playwright incl. note->shortlist->activity; merged to main. Next: Phase 2D listings + admin + Vercel deploy).*
