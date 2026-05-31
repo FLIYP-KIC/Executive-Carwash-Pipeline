@@ -37,10 +37,11 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | **Phase 1 COMPLETE ✅** (1A–1E done); Phase 2 (dashboard) next |
-| **Last completed task** | **Phase 1 deployed + production smoke verified** (2026-05-30). Version `20260530.1`, 26 tasks/8 schedules live. 5/5 prod smokes passed incl. Zod validation rejection + Census 22 BGs. See §10. |
-| **Next task** | **Phase 2 — Team Dashboard** (`dashboard.executivecarwashpr.com`, Next.js 15 + Supabase Auth + MapLibre). Separate plan to be written. Optional: operator deploy of 1E (`pnpm trigger:deploy`). |
-| **Last update** | 2026-05-29 |
+| **Active phase** | **Phase 2A ✅** (dashboard foundation done); Phase 2B (map + parcel detail) next |
+| **Last completed task** | **Phase 2A — dashboard foundation** (2026-05-30). `apps/web` Next.js 15 + passcode auth + Supabase anon reads + RLS + `latest_rollups()` RPC. Municipios view + Parcels filterable table with URL filters. 105 tests green (98 pipeline + 7 web). 3/3 Playwright smokes passed. |
+| **Next task** | **Phase 2B** — MapLibre map on `/parcels` synced to filters, `parcels_geojson` RPC, Parcel Detail page with mini-map + 5-dimension score breakdown. |
+| **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md` — cross-session progress, locked decisions, cold-start facts. Read it before any Phase 2 work. |
+| **Last update** | 2026-05-30 |
 
 ### What just happened
 - ✅ Built FireCrawl client, CRIM HTML parser, `scrape.crim-parcel`, `scrape.crim-municipio` (Tasks 26-29)
@@ -326,6 +327,7 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-30 | `score.compute-batch` (prod) | `{municipioCode:"DORADO"}` | ✅ `{scored:183, version:"0.1.0"}` | Scoring verified in prod. |
 | 2026-05-30 | `scrape.census-dataset` (prod) | `{}` | ✅ **rejected**: `[scrape.census-dataset] invalid payload — municipioCode: Required` | Phase 1E Zod validation confirmed. |
 | 2026-05-30 | `scrape.census-dataset` (prod) | `{municipioCode:"DORADO"}` | ✅ `{recordsIn:22, recordsUpserted:22}` | Prod env vars (TIGERweb) working. |
+| 2026-05-30 | **dashboard Phase 2A** (local) | passcode=ExecutiveDashboard | ✅ 3/3 Playwright smokes: redirect→login, wrong passcode error, correct passcode→Municipios (DORADO: 183 viable, median 34, top 52). Parcels table renders 183 rows. | Phase 2A smoke. |
 
 ---
 
@@ -520,4 +522,4 @@ FROM scrape_runs ORDER BY started_at DESC LIMIT 10;
 
 ---
 
-*Last updated: 2026-05-30 by Claude (PHASE 1 COMPLETE + DEPLOYED + SMOKE-VERIFIED — 1A–1E done; v20260530.1 live (26 tasks, 8 schedules); 5/5 production smokes passed (health, notify, scoring, Zod-rejection, Census 22 BGs); 98 tests green. Standing blockers: CRIM credentials + market-source access (§11). Next: Phase 2 dashboard).*
+*Last updated: 2026-05-30 by Claude (PHASE 2A COMPLETE — dashboard foundation shipped; apps/web Next.js 15 + passcode auth + Supabase anon reads + RLS + latest_rollups() RPC; Municipios + Parcels views; 105 tests green (98 pipeline + 7 web); 3/3 Playwright smokes passed. Next: Phase 2B map + parcel detail).*
