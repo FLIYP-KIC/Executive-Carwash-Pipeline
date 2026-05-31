@@ -1,0 +1,11 @@
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# Next.js
+/.next/
+/next-env.d.ts
+
+# Env
+.env*.local
