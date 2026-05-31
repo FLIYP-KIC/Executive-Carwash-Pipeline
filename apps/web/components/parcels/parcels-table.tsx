@@ -29,9 +29,18 @@ export interface ParcelRow {
   area_acres: number;
   zoning_code: string;
   composite_score: number | null;
+  lot_score: number | null;
+  traffic_score: number | null;
+  demographics_score: number | null;
+  competition_score: number | null;
+  availability_score: number | null;
   assessed_per_m2: number | null;
   has_active_listing: boolean;
   tax_status: string | null;
+}
+
+function numCell(value: number | null): string | number {
+  return value != null ? value : "—";
 }
 
 const columns: ColumnDef<ParcelRow>[] = [
@@ -52,6 +61,11 @@ const columns: ColumnDef<ParcelRow>[] = [
       return v != null ? <Badge>{v}</Badge> : <span className="text-muted-foreground">—</span>;
     },
   },
+  { accessorKey: "lot_score", header: "Lot", cell: (c) => numCell(c.getValue<number | null>()) },
+  { accessorKey: "traffic_score", header: "Traffic", cell: (c) => numCell(c.getValue<number | null>()) },
+  { accessorKey: "demographics_score", header: "Demo", cell: (c) => numCell(c.getValue<number | null>()) },
+  { accessorKey: "competition_score", header: "Comp", cell: (c) => numCell(c.getValue<number | null>()) },
+  { accessorKey: "availability_score", header: "Avail", cell: (c) => numCell(c.getValue<number | null>()) },
   {
     accessorKey: "assessed_per_m2",
     header: "$ / m²",

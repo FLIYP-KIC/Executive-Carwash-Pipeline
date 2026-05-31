@@ -2,6 +2,26 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase";
 import { parseFilters } from "@/lib/parcel-filters";
 import { ParcelsTable, type ParcelRow } from "@/components/parcels/parcels-table";
+import { ParcelMap } from "@/components/parcels/parcel-map";
+
+type FC = GeoJSON.FeatureCollection;
+
+interface ParcelProps {
+  catastro: string;
+  municipio_code: string;
+  lot_tier: string;
+  area_acres: number | null;
+  zoning_code: string;
+  assessed_per_m2: number | null;
+  tax_status: string | null;
+  composite_score: number | null;
+  lot_score: number | null;
+  traffic_score: number | null;
+  demographics_score: number | null;
+  competition_score: number | null;
+  availability_score: number | null;
+  has_active_listing: boolean;
+}
 
 async function ParcelsContent({
   searchParams,
@@ -17,62 +37,52 @@ async function ParcelsContent({
 
   const supabase = createClient();
 
-  // Fetch parcels with their most recent score
-  const { data: parcels, error } = await supabase
-    .from("parcels")
-    .select(
-      "catastro, municipio_code, lot_tier, area_acres, zoning_code, assessed_per_m2, tax_status"
-    )
-    .eq("is_active", true)
-    .order("catastro");
+  const [parcelsRes, competitorsRes, trafficRes] = await Promise.all([
+    supabase.rpc("parcels_geojson", {
+      p_municipios: f.municipios,
+      p_lot_tiers: f.lotTiers,
+      p_zoning: f.zoning,
+      p_min_composite: f.minComposite,
+      p_max_composite: f.maxComposite,
+      p_has_listing: f.hasListing,
+      p_tax_delinquent: f.taxDelinquent,
+    }),
+    supabase.rpc("competitors_geojson", { p_bbox_only: false }),
+    supabase.rpc("traffic_geojson"),
+  ]);
 
-  if (error) throw new Error(error.message);
+  if (parcelsRes.error) throw new Error(parcelsRes.error.message);
 
-  // Fetch latest score per parcel
-  const { data: scores } = await supabase
-    .from("scores")
-    .select("catastro, composite_score, has_active_listing, scored_at")
-    .order("scored_at", { ascending: false });
+  const parcels = (parcelsRes.data as unknown as FC) ?? { type: "FeatureCollection", features: [] };
+  const competitors = (competitorsRes.data as unknown as FC) ?? { type: "FeatureCollection", features: [] };
+  const traffic = (trafficRes.data as unknown as FC) ?? { type: "FeatureCollection", features: [] };
 
-  // Build latest score map (first entry per catastro = most recent)
-  const latestScore = new Map<string, { composite_score: number; has_active_listing: boolean }>();
-  for (const s of scores ?? []) {
-    if (!latestScore.has(s.catastro)) {
-      latestScore.set(s.catastro, {
-        composite_score: s.composite_score,
-        has_active_listing: s.has_active_listing,
-      });
-    }
-  }
-
-  let rows: ParcelRow[] = (parcels ?? []).map((p) => {
-    const s = latestScore.get(p.catastro);
+  const rows: ParcelRow[] = parcels.features.map((feat) => {
+    const p = feat.properties as unknown as ParcelProps;
     return {
       catastro: p.catastro,
       municipio_code: p.municipio_code,
       lot_tier: p.lot_tier,
       area_acres: Number(p.area_acres ?? 0),
       zoning_code: p.zoning_code,
-      composite_score: s?.composite_score ?? null,
+      composite_score: p.composite_score,
+      lot_score: p.lot_score,
+      traffic_score: p.traffic_score,
+      demographics_score: p.demographics_score,
+      competition_score: p.competition_score,
+      availability_score: p.availability_score,
       assessed_per_m2: p.assessed_per_m2 != null ? Number(p.assessed_per_m2) : null,
-      has_active_listing: Boolean(s?.has_active_listing),
+      has_active_listing: Boolean(p.has_active_listing),
       tax_status: p.tax_status,
     };
   });
 
-  // Apply filters
-  if (f.municipios.length) rows = rows.filter((r) => f.municipios.includes(r.municipio_code));
-  if (f.lotTiers.length) rows = rows.filter((r) => f.lotTiers.includes(r.lot_tier));
-  if (f.zoning.length) rows = rows.filter((r) => f.zoning.includes(r.zoning_code));
-  if (f.taxDelinquent) rows = rows.filter((r) => r.tax_status === "delinquent");
-  if (f.hasListing) rows = rows.filter((r) => r.has_active_listing);
-  rows = rows.filter(
-    (r) =>
-      (r.composite_score ?? 0) >= f.minComposite &&
-      (r.composite_score ?? 0) <= f.maxComposite
+  return (
+    <div className="space-y-6">
+      <ParcelMap parcels={parcels} competitors={competitors} traffic={traffic} />
+      <ParcelsTable rows={rows} />
+    </div>
   );
-
-  return <ParcelsTable rows={rows} />;
 }
 
 export default function ParcelsPage({
@@ -86,7 +96,7 @@ export default function ParcelsPage({
         Parcels
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Filterable shortlist candidates. Click a row to open the detail view.
+        Filter and sort to organize candidates. Click a parcel (map or row) for detail.
       </p>
       <div className="mt-6">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading parcels…</p>}>
