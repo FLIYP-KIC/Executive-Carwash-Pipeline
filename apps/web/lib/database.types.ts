@@ -250,13 +250,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "dd_stages_assigned_to_team_members_email_fk"
-            columns: ["assigned_to"]
-            isOneToOne: false
-            referencedRelation: "team_members"
-            referencedColumns: ["email"]
-          },
-          {
             foreignKeyName: "dd_stages_catastro_parcels_catastro_fk"
             columns: ["catastro"]
             isOneToOne: false
@@ -458,13 +451,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "parcel_notes_author_team_members_email_fk"
-            columns: ["author"]
-            isOneToOne: false
-            referencedRelation: "team_members"
-            referencedColumns: ["email"]
-          },
-          {
             foreignKeyName: "parcel_notes_catastro_parcels_catastro_fk"
             columns: ["catastro"]
             isOneToOne: false
@@ -493,13 +479,6 @@ export type Database = {
           tag?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "parcel_tags_added_by_team_members_email_fk"
-            columns: ["added_by"]
-            isOneToOne: false
-            referencedRelation: "team_members"
-            referencedColumns: ["email"]
-          },
           {
             foreignKeyName: "parcel_tags_catastro_parcels_catastro_fk"
             columns: ["catastro"]
@@ -877,6 +856,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activity_feed: {
+        Args: { p_limit?: number }
+        Returns: {
+          actor: string
+          catastro: string | null
+          kind: string
+          summary: string
+          ts: string
+        }[]
+      }
       competitors_geojson: { Args: { p_bbox_only?: boolean }; Returns: Json }
       latest_rollups: {
         Args: Record<PropertyKey, never>
