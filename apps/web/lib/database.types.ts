@@ -877,27 +877,42 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      competitors_geojson: { Args: { p_bbox_only?: boolean }; Returns: Json }
       latest_rollups: {
         Args: Record<PropertyKey, never>
         Returns: {
-          municipio_code: string
-          name: string
-          priority_tier: string
-          scoring_version: string
-          viable_parcel_count: number | null
-          median_assessed_per_m2: number | null
-          pop_3mi_avg: number | null
-          median_hh_income_avg: number | null
           aadt_max_corridor: number | null
           aadt_max_corridor_name: string | null
+          attractiveness_score: number | null
           competitor_count: number | null
           competitors_per_10k_pop: number | null
-          median_composite_score: number | null
-          top_composite_score: number | null
-          attractiveness_score: number | null
           computed_at: string
+          median_assessed_per_m2: number | null
+          median_composite_score: number | null
+          median_hh_income_avg: number | null
+          municipio_code: string
+          name: string
+          pop_3mi_avg: number | null
+          priority_tier: string
+          scoring_version: string
+          top_composite_score: number | null
+          viable_parcel_count: number | null
         }[]
       }
+      parcel_detail: { Args: { p_catastro: string }; Returns: Json }
+      parcels_geojson: {
+        Args: {
+          p_has_listing?: boolean
+          p_lot_tiers?: string[]
+          p_max_composite?: number
+          p_min_composite?: number
+          p_municipios?: string[]
+          p_tax_delinquent?: boolean
+          p_zoning?: string[]
+        }
+        Returns: Json
+      }
+      traffic_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       [_ in never]: never
@@ -1005,6 +1020,23 @@ export type Enums<
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never
 
 export const Constants = {
