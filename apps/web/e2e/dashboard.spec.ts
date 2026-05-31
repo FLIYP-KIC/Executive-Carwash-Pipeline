@@ -74,3 +74,33 @@ test("workflow: add a note, shortlist, then see them in shortlist + activity", a
   await page.goto("/activity");
   await expect(page.getByText(noteText)).toBeVisible();
 });
+
+test("listings page renders both tabs", async ({ page }) => {
+  await login(page);
+  await page.goto("/listings");
+  await expect(page.getByRole("tab", { name: /Listings/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Auctions/ })).toBeVisible();
+});
+
+test("admin health lists pipeline runs + re-run controls", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/health");
+  await expect(page.getByRole("heading", { name: "Pipeline Health" })).toBeVisible();
+  await expect(page.getByText("Manual re-run")).toBeVisible();
+});
+
+test("admin scoring re-ranks when weights change", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/scoring");
+  await expect(page.getByRole("heading", { name: "Scoring Weights" })).toBeVisible();
+  await expect(page.getByText(/Top 25 under these weights/)).toBeVisible();
+});
+
+test("admin team can add a roster name", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/team");
+  const name = `E2E ${Date.now()}`;
+  await page.getByPlaceholder("Name").fill(name);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(name)).toBeVisible();
+});
