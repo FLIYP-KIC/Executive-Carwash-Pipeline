@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useRouter } from "next/navigation";
-import { OSM_RASTER_STYLE, PR_CENTER, PR_ZOOM } from "@/lib/map-style";
+import { OSM_RASTER_STYLE, PR_CENTER, PR_ZOOM, ESRI_SATELLITE, ESRI_REFERENCE } from "@/lib/map-style";
 import { SCORE_STOPS } from "@/lib/score-color";
 import { Button } from "@/components/ui/button";
 import { MapLegend } from "@/components/parcels/map-legend";
@@ -23,6 +23,7 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
   const router = useRouter();
   const [showCompetitors, setShowCompetitors] = useState(true);
   const [showTraffic, setShowTraffic] = useState(false);
+  const [satellite, setSatellite] = useState(false);
 
   // Init map once
   useEffect(() => {
@@ -85,6 +86,19 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
         },
       });
 
+      // Satellite basemap (hidden by default), inserted beneath the data
+      // layers so parcels/competitors/traffic always render on top.
+      m.addSource(ESRI_SATELLITE.sourceId, ESRI_SATELLITE.source);
+      m.addLayer(
+        { id: ESRI_SATELLITE.layerId, type: "raster", source: ESRI_SATELLITE.sourceId, layout: { visibility: "none" } },
+        "traffic-lines"
+      );
+      m.addSource(ESRI_REFERENCE.sourceId, ESRI_REFERENCE.source);
+      m.addLayer(
+        { id: ESRI_REFERENCE.layerId, type: "raster", source: ESRI_REFERENCE.sourceId, layout: { visibility: "none" } },
+        "traffic-lines"
+      );
+
       m.on("click", "parcels-fill", (e) => {
         const f = e.features?.[0];
         const catastro = f?.properties?.catastro as string | undefined;
@@ -129,6 +143,17 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
     m.setLayoutProperty("traffic-lines", "visibility", showTraffic ? "visible" : "none");
   }, [showTraffic]);
 
+  // Toggle satellite basemap (imagery + reference labels; hide OSM underneath)
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !m.getLayer(ESRI_SATELLITE.layerId)) return;
+    const setVis = (id: string, on: boolean) =>
+      m.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    setVis(ESRI_SATELLITE.layerId, satellite);
+    setVis(ESRI_REFERENCE.layerId, satellite);
+    if (m.getLayer("osm")) setVis("osm", !satellite);
+  }, [satellite]);
+
   return (
     <div className="relative h-[480px] w-full overflow-hidden rounded-lg border">
       <div ref={container} className="h-full w-full" />
@@ -146,6 +171,14 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
           onClick={() => setShowTraffic((v) => !v)}
         >
           Traffic
+        </Button>
+        <Button
+          size="sm"
+          variant={satellite ? "default" : "secondary"}
+          aria-pressed={satellite}
+          onClick={() => setSatellite((v) => !v)}
+        >
+          Satellite
         </Button>
       </div>
       <MapLegend showCompetitors={showCompetitors} showTraffic={showTraffic} />
