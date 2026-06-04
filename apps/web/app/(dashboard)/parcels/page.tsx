@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase";
 import { parseFilters } from "@/lib/parcel-filters";
 import { ParcelsTable, type ParcelRow } from "@/components/parcels/parcels-table";
 import { ParcelMap } from "@/components/parcels/parcel-map";
+import { FilterPanel } from "@/components/parcels/filter-panel";
+import { ScoringReference } from "@/components/parcels/scoring-reference";
 
 type FC = GeoJSON.FeatureCollection;
 
@@ -92,16 +94,29 @@ export default function ParcelsPage({
 }) {
   return (
     <section aria-labelledby="parcels-h">
-      <h1 id="parcels-h" className="text-2xl font-semibold tracking-tight">
-        Parcels
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Filter and sort to organize candidates. Click a parcel (map or row) for detail.
-      </p>
-      <div className="mt-6">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading parcels…</p>}>
-          <ParcelsContent searchParams={searchParams} />
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 id="parcels-h" className="text-2xl font-semibold tracking-tight">
+            Parcels
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Filter and sort to organize candidates. Click a parcel (map or row) for detail.
+          </p>
+        </div>
+        <ScoringReference />
+      </div>
+
+      <div className="mt-6 flex flex-col gap-6 md:flex-row">
+        <Suspense fallback={null}>
+          <FilterPanel />
         </Suspense>
+        <div className="min-w-0 flex-1">
+          <Suspense
+            fallback={<p className="text-sm text-muted-foreground">Loading parcels…</p>}
+          >
+            <ParcelsContent searchParams={searchParams} />
+          </Suspense>
+        </div>
       </div>
     </section>
   );
