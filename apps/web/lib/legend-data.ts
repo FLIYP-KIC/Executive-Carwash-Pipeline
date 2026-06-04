@@ -1,0 +1,64 @@
+import { SCORE_STOPS } from "@/lib/score-color";
+import { scoringWeights, viableZoningCodes } from "@cw/config";
+import type { LotTier } from "@cw/types";
+
+export interface SwatchItem {
+  label: string;
+  color: string;
+}
+
+export interface ScoreLegendItem extends SwatchItem {
+  range: string;
+}
+
+// Labels parallel to SCORE_STOPS (grey, red, amber, green).
+const SCORE_LABELS = ["No / low score", "Weak", "Moderate", "Strong"];
+
+export const SCORE_LEGEND: ScoreLegendItem[] = SCORE_STOPS.map((stop, i) => {
+  const next = SCORE_STOPS[i + 1];
+  const range = next ? `${stop.threshold}–${next.threshold - 1}` : `${stop.threshold}+`;
+  return { label: SCORE_LABELS[i] ?? `Tier ${i}`, color: stop.color, range };
+});
+
+// Competitor circle colors — mirror the match expression in parcel-map.tsx.
+export const COMPETITOR_LEGEND: SwatchItem[] = [
+  { label: "Modern express", color: "#dc2626" },
+  { label: "Self-serve", color: "#7c3aed" },
+  { label: "Full service", color: "#0891b2" },
+  { label: "Other", color: "#6b7280" },
+];
+
+// Traffic line color — mirror parcel-map.tsx.
+export const TRAFFIC_COLOR = "#2563eb";
+
+// PR JP Calificación codes viable for express car wash.
+export const ZONING_LABELS: Record<string, string> = {
+  "C-I": "Comercial Intermedio",
+  "C-T": "Comercial Turístico",
+  "C-L": "Comercial Liviano",
+  "I-L": "Industrial Liviano",
+};
+
+export const LOT_TIER_LABELS: Record<LotTier, string> = {
+  tight: "Tight — smaller than ideal for the express format",
+  standard: "Standard — fits a typical express tunnel and queue",
+  generous: "Generous — comfortable site with extra stacking or retail room",
+  oversized: "Oversized — larger than needed; may carry a cost premium",
+};
+
+export interface ScoreDimension {
+  key: keyof typeof scoringWeights.weights;
+  label: string;
+  weight: number;
+  blurb: string;
+}
+
+const W = scoringWeights.weights;
+
+export const SCORE_DIMENSIONS: ScoreDimension[] = [
+  { key: "traffic", label: "Traffic", weight: W.traffic, blurb: "Vehicle volume (AADT) on adjacent corridors — more passing cars means more wash potential." },
+  { key: "demographics", label: "Demographics", weight: W.demographics, blurb: "Population density, income, and vehicle ownership in the trade area." },
+  { key: "competition", label: "Competition", weight: W.competition, blurb: "Fewer or weaker nearby car washes score higher." },
+  { key: "availability", label: "Availability", weight: W.availability, blurb: "How obtainable the parcel is — for-sale listings, tax status, ownership signals." },
+  { key: "lot", label: "Lot", weight: W.lot, blurb: "Whether the lot's size and shape fit the express car-wash build." },
+];
