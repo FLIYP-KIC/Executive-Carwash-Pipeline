@@ -13,6 +13,8 @@ const DEFAULTS: ParcelFilters = {
   minComposite: 0, maxComposite: 100, hasListing: false, taxDelinquent: false,
 };
 
+export const EMPTY_FILTERS: ParcelFilters = { ...DEFAULTS };
+
 const list = (v: string | null): string[] =>
   v ? v.split(",").map((s) => s.trim()).filter(Boolean) : [];
 
@@ -38,4 +40,16 @@ export function toSearchParams(f: ParcelFilters): URLSearchParams {
   if (f.hasListing) sp.set("hasListing", "1");
   if (f.taxDelinquent) sp.set("taxDelinquent", "1");
   return sp;
+}
+
+export function activeFilterCount(f: ParcelFilters): number {
+  let n = 0;
+  if (f.municipios.length) n++;
+  if (f.lotTiers.length) n++;
+  if (f.zoning.length) n++;
+  if (f.minComposite !== DEFAULTS.minComposite) n++;
+  if (f.maxComposite !== DEFAULTS.maxComposite) n++;
+  if (f.hasListing) n++;
+  if (f.taxDelinquent) n++;
+  return n;
 }

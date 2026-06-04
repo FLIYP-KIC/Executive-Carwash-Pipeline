@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { parseFilters, toSearchParams, type ParcelFilters } from "@/lib/parcel-filters";
+import {
+  parseFilters,
+  toSearchParams,
+  activeFilterCount,
+  EMPTY_FILTERS,
+  type ParcelFilters,
+} from "@/lib/parcel-filters";
 
 describe("parcel-filters", () => {
   it("parses empty params into defaults", () => {
@@ -30,5 +36,17 @@ describe("parcel-filters", () => {
     expect(sp.get("municipios")).toBe("DORADO");
     expect(sp.get("hasListing")).toBe("1");
     expect(sp.get("minComposite")).toBeNull();
+  });
+
+  it("counts active filter groups", () => {
+    expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
+    expect(
+      activeFilterCount({
+        ...EMPTY_FILTERS,
+        municipios: ["DORADO"],
+        hasListing: true,
+      })
+    ).toBe(2);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, minComposite: 30 })).toBe(1);
   });
 });

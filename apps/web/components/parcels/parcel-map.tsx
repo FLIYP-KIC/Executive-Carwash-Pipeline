@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { OSM_RASTER_STYLE, PR_CENTER, PR_ZOOM } from "@/lib/map-style";
 import { SCORE_STOPS } from "@/lib/score-color";
 import { Button } from "@/components/ui/button";
+import { MapLegend } from "@/components/parcels/map-legend";
 
 type FC = GeoJSON.FeatureCollection;
 
@@ -147,6 +148,7 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
           Traffic
         </Button>
       </div>
+      <MapLegend showCompetitors={showCompetitors} showTraffic={showTraffic} />
     </div>
   );
 }
