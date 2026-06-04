@@ -1,4 +1,39 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { StyleSpecification, RasterSourceSpecification } from "maplibre-gl";
+
+interface BasemapRaster {
+  sourceId: string;
+  layerId: string;
+  source: RasterSourceSpecification;
+}
+
+// Esri World Imagery — key-free satellite basemap. Attribution is required.
+export const ESRI_SATELLITE: BasemapRaster = {
+  sourceId: "esri-satellite",
+  layerId: "esri-satellite",
+  source: {
+    type: "raster",
+    tiles: [
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    ],
+    tileSize: 256,
+    attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+  },
+};
+
+// Esri reference labels — transparent overlay with road and place names,
+// so the satellite view keeps its orientation.
+export const ESRI_REFERENCE: BasemapRaster = {
+  sourceId: "esri-reference",
+  layerId: "esri-reference",
+  source: {
+    type: "raster",
+    tiles: [
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    ],
+    tileSize: 256,
+    attribution: "Labels © Esri",
+  },
+};
 
 // Key-free OSM raster basemap. Fine for a low-volume internal tool.
 // Upgrade path: swap to a MapTiler vector style with NEXT_PUBLIC_MAPTILER_KEY.
