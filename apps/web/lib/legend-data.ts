@@ -33,17 +33,27 @@ export const TRAFFIC_COLOR = "#2563eb";
 
 // PR JP Calificación codes viable for express car wash.
 export const ZONING_LABELS: Record<string, string> = {
-  "C-I": "Comercial Intermedio",
-  "C-T": "Comercial Turístico",
-  "C-L": "Comercial Liviano",
-  "I-L": "Industrial Liviano",
+  "C-I": "Commercial – Intermediate",
+  "C-T": "Commercial – Tourist",
+  "C-L": "Commercial – Light",
+  "I-L": "Industrial – Light",
 };
 
+// Acreage ranges that match classifyLotTier() in apps/pipeline/src/adapters/mipr-adapter.ts.
+// (Parcels under 0.75 acre are excluded from the pipeline entirely.)
+export const LOT_TIER_RANGES: Record<LotTier, string> = {
+  tight: "0.75–1 acre",
+  standard: "1–1.5 acres",
+  generous: "1.5–2.5 acres",
+  oversized: "2.5+ acres",
+};
+
+// Description only — surfaces render the tier name and range separately.
 export const LOT_TIER_LABELS: Record<LotTier, string> = {
-  tight: "Tight — smaller than ideal for the express format",
-  standard: "Standard — fits a typical express tunnel and queue",
-  generous: "Generous — comfortable site with extra stacking or retail room",
-  oversized: "Oversized — larger than needed; may carry a cost premium",
+  tight: "smaller than ideal for the express format",
+  standard: "fits a typical express tunnel and queue",
+  generous: "comfortable site with extra stacking or retail room",
+  oversized: "larger than needed; may carry a cost premium",
 };
 
 export interface ScoreDimension {

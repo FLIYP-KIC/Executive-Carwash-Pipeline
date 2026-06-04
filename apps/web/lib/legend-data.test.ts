@@ -4,6 +4,7 @@ import {
   SCORE_DIMENSIONS,
   ZONING_LABELS,
   LOT_TIER_LABELS,
+  LOT_TIER_RANGES,
   COMPETITOR_LEGEND,
 } from "@/lib/legend-data";
 import { SCORE_STOPS } from "@/lib/score-color";
@@ -41,5 +42,17 @@ describe("legend-data", () => {
 
   it("lists at least three competitor types", () => {
     expect(COMPETITOR_LEGEND.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("provides an acreage range for every lot tier", () => {
+    expect(Object.keys(LOT_TIER_RANGES).sort()).toEqual([
+      "generous",
+      "oversized",
+      "standard",
+      "tight",
+    ]);
+    for (const range of Object.values(LOT_TIER_RANGES)) {
+      expect(range).toMatch(/acre/);
+    }
   });
 });

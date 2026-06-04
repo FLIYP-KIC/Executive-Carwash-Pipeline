@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SCORE_DIMENSIONS, ZONING_LABELS, LOT_TIER_LABELS } from "@/lib/legend-data";
+import {
+  SCORE_DIMENSIONS,
+  ZONING_LABELS,
+  LOT_TIER_LABELS,
+  LOT_TIER_RANGES,
+} from "@/lib/legend-data";
 import { viableZoningCodes } from "@cw/config";
 import { Button } from "@/components/ui/button";
 
@@ -86,7 +91,11 @@ export function ScoringReference() {
               <ul className="mt-2 space-y-1 text-sm">
                 {Object.entries(LOT_TIER_LABELS).map(([tier, desc]) => (
                   <li key={tier}>
-                    <span className="font-medium capitalize">{tier}</span> — {desc}
+                    <span className="font-medium capitalize">{tier}</span>{" "}
+                    <span className="text-muted-foreground">
+                      ({LOT_TIER_RANGES[tier as keyof typeof LOT_TIER_RANGES]})
+                    </span>{" "}
+                    — {desc}
                   </li>
                 ))}
               </ul>

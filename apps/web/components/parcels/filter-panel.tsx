@@ -11,7 +11,7 @@ import {
   EMPTY_FILTERS,
   type ParcelFilters,
 } from "@/lib/parcel-filters";
-import { ZONING_LABELS } from "@/lib/legend-data";
+import { ZONING_LABELS, LOT_TIER_RANGES } from "@/lib/legend-data";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -98,13 +98,14 @@ export function FilterPanel() {
           <legend className="text-xs font-medium text-muted-foreground">Lot tier</legend>
           <div className="mt-2 grid gap-1.5">
             {LOT_TIERS.map((t) => (
-              <Label key={t} className="font-normal capitalize">
+              <Label key={t} className="font-normal">
                 <input
                   type="checkbox"
                   checked={draft.lotTiers.includes(t)}
                   onChange={() => setDraft((d) => ({ ...d, lotTiers: toggle(d.lotTiers, t) }))}
                 />
-                {t}
+                <span className="capitalize">{t}</span>
+                <span className="text-muted-foreground">({LOT_TIER_RANGES[t]})</span>
               </Label>
             ))}
           </div>
