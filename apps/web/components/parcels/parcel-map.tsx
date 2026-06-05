@@ -4,12 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useRouter } from "next/navigation";
-import { OSM_RASTER_STYLE, PR_CENTER, PR_ZOOM, ESRI_SATELLITE, ESRI_REFERENCE } from "@/lib/map-style";
+import { OSM_RASTER_STYLE, PR_CENTER, PR_ZOOM, ESRI_REFERENCE, satelliteImagery } from "@/lib/map-style";
 import { SCORE_STOPS } from "@/lib/score-color";
 import { Button } from "@/components/ui/button";
 import { MapLegend } from "@/components/parcels/map-legend";
 
 type FC = GeoJSON.FeatureCollection;
+
+// Mapbox imagery when NEXT_PUBLIC_MAPBOX_TOKEN is set, else key-free Esri.
+const SATELLITE = satelliteImagery(process.env.NEXT_PUBLIC_MAPBOX_TOKEN);
 
 interface ParcelMapProps {
   parcels: FC;
@@ -88,9 +91,9 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
 
       // Satellite basemap (hidden by default), inserted beneath the data
       // layers so parcels/competitors/traffic always render on top.
-      m.addSource(ESRI_SATELLITE.sourceId, ESRI_SATELLITE.source);
+      m.addSource(SATELLITE.sourceId, SATELLITE.source);
       m.addLayer(
-        { id: ESRI_SATELLITE.layerId, type: "raster", source: ESRI_SATELLITE.sourceId, layout: { visibility: "none" } },
+        { id: SATELLITE.layerId, type: "raster", source: SATELLITE.sourceId, layout: { visibility: "none" } },
         "traffic-lines"
       );
       m.addSource(ESRI_REFERENCE.sourceId, ESRI_REFERENCE.source);
@@ -146,10 +149,10 @@ export function ParcelMap({ parcels, competitors, traffic }: ParcelMapProps) {
   // Toggle satellite basemap (imagery + reference labels; hide OSM underneath)
   useEffect(() => {
     const m = map.current;
-    if (!m || !m.getLayer(ESRI_SATELLITE.layerId)) return;
+    if (!m || !m.getLayer(SATELLITE.layerId)) return;
     const setVis = (id: string, on: boolean) =>
       m.setLayoutProperty(id, "visibility", on ? "visible" : "none");
-    setVis(ESRI_SATELLITE.layerId, satellite);
+    setVis(SATELLITE.layerId, satellite);
     setVis(ESRI_REFERENCE.layerId, satellite);
     if (m.getLayer("osm")) setVis("osm", !satellite);
   }, [satellite]);

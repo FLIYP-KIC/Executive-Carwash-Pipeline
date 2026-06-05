@@ -1,6 +1,6 @@
 import type { StyleSpecification, RasterSourceSpecification } from "maplibre-gl";
 
-interface BasemapRaster {
+export interface BasemapRaster {
   sourceId: string;
   layerId: string;
   source: RasterSourceSpecification;
@@ -34,6 +34,30 @@ export const ESRI_REFERENCE: BasemapRaster = {
     attribution: "Labels © Esri",
   },
 };
+
+// Mapbox Satellite — higher-resolution, more frequently refreshed imagery
+// (Maxar/Vexcel). Requires a public token (NEXT_PUBLIC_MAPBOX_TOKEN). @2x +
+// tileSize 512 renders crisp retina imagery.
+export function mapboxSatellite(token: string): BasemapRaster {
+  return {
+    sourceId: "satellite-imagery",
+    layerId: "satellite-imagery",
+    source: {
+      type: "raster",
+      tiles: [
+        `https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=${token}`,
+      ],
+      tileSize: 512,
+      attribution: "Imagery © Mapbox, © Maxar",
+    },
+  };
+}
+
+// Resolve which satellite imagery to use: Mapbox when a token is configured,
+// otherwise the key-free Esri World Imagery fallback.
+export function satelliteImagery(token: string | undefined): BasemapRaster {
+  return token ? mapboxSatellite(token) : ESRI_SATELLITE;
+}
 
 // Key-free OSM raster basemap. Fine for a low-volume internal tool.
 // Upgrade path: swap to a MapTiler vector style with NEXT_PUBLIC_MAPTILER_KEY.

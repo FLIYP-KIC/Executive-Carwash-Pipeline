@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { ESRI_SATELLITE, ESRI_REFERENCE } from "@/lib/map-style";
+import {
+  ESRI_SATELLITE,
+  ESRI_REFERENCE,
+  mapboxSatellite,
+  satelliteImagery,
+} from "@/lib/map-style";
 
 describe("esri basemap config", () => {
   it("satellite source is an https raster with {z}/{y}/{x} tiles and attribution", () => {
@@ -27,5 +32,25 @@ describe("esri basemap config", () => {
     ]) {
       expect(id).not.toBe("osm");
     }
+  });
+});
+
+describe("satellite imagery resolver", () => {
+  it("builds a Mapbox raster source embedding the access token", () => {
+    const cfg = mapboxSatellite("pk.test-token");
+    expect(cfg.source.type).toBe("raster");
+    expect(cfg.source.tiles?.[0]).toMatch(/^https:\/\/api\.mapbox\.com\/.+\{z\}\/\{x\}\/\{y\}/);
+    expect(cfg.source.tiles?.[0]).toContain("access_token=pk.test-token");
+    expect(cfg.source.attribution).toMatch(/Mapbox/);
+  });
+
+  it("uses Mapbox imagery when a token is provided", () => {
+    const cfg = satelliteImagery("pk.test-token");
+    expect(cfg.source.tiles?.[0]).toContain("api.mapbox.com");
+  });
+
+  it("falls back to Esri imagery when no token is provided", () => {
+    expect(satelliteImagery(undefined)).toBe(ESRI_SATELLITE);
+    expect(satelliteImagery("")).toBe(ESRI_SATELLITE);
   });
 });
