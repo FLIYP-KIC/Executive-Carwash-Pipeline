@@ -4,7 +4,7 @@
 > every sub-phase (and ideally every task). New agent starting cold: read this top to
 > bottom, then `car-wash-platform/STATUS.md`, then the relevant sub-phase plan.
 
-**Last updated:** 2026-05-31 — **Phase 2 COMPLETE** (2A–2D). All 10 views built; Vercel deploy is the one remaining operator step.
+**Last updated:** 2026-06-06 — **Phase 2 shipped & live in production** (2A–2D). Post-Phase-2 map enhancements merged: PR #1 (legend, scoring/zoning reference, parcel filters) and PR #2 (Map/Satellite toggle — Mapbox imagery with key-free Esri fallback).
 
 ---
 
@@ -208,5 +208,12 @@ After adding any RPC, regenerate `apps/web/lib/database.types.ts` via the MCP.
 | [`plans/2026-05-30-phase-2b-map-and-parcel-detail.md`](plans/2026-05-30-phase-2b-map-and-parcel-detail.md) | Executed 2B plan (map + parcel detail) |
 | [`plans/2026-05-30-phase-2c-workflow-and-dd.md`](plans/2026-05-30-phase-2c-workflow-and-dd.md) | Executed 2C plan (notes, tags, shortlist, DD, activity) |
 | [`plans/2026-05-30-phase-2d-listings-admin-deploy.md`](plans/2026-05-30-phase-2d-listings-admin-deploy.md) | Executed 2D plan (listings, admin, deploy prep) |
+| [`specs/2026-06-04-map-legend-and-filters-design.md`](specs/2026-06-04-map-legend-and-filters-design.md) | Post-Phase-2 spec: map legend, scoring/zoning reference, parcel filters |
+| [`plans/2026-06-04-map-legend-and-filters.md`](plans/2026-06-04-map-legend-and-filters.md) | Executed plan for the map-enhancements (PR #1) |
 | `car-wash-platform/STATUS.md` | Living project status (§3 current phase, §10 smoke history) |
 | **THIS FILE** | Phase 2 cross-session progress tracker |
+
+> **Basemap decision (resolved 2026-06-06):** map now offers a Map/Satellite toggle —
+> **Mapbox Satellite** imagery (`NEXT_PUBLIC_MAPBOX_TOKEN`, build-time inlined) with a
+> key-free **Esri World Imagery** fallback + Esri reference labels. OSM raster remains the
+> default street basemap. See `apps/web/lib/map-style.ts` (`satelliteImagery()`).

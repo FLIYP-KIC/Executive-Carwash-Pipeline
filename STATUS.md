@@ -13,10 +13,10 @@
 ## 1. TL;DR
 
 - **What we're building:** A parcel-discovery pipeline + team dashboard for a new Mister CarWash-format express car wash in Puerto Rico.
-- **Where we are:** Phase 1B (Spine Pipeline) — **COMPLETE** ✅ (34/35 tasks done; Task 30 blocked pending CRIM credentials). Pipeline deployed to Trigger.dev v4, MIPR smoke test passed in production (195 parcels, 7.3s).
-- **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing 195 parcels in Dorado, Trigger.dev v3 dev-mode operational, FireCrawl Docker stack running on `localhost:3002`.
-- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403).
-- **Health:** 🟢 — pipeline spine alive; one known issue tracked.
+- **Where we are:** Pipeline (Phase 1) + dashboard (Phase 2) **live in production** at `dashboard.executivecarwashpr.com`. Post-Phase-2 map enhancements shipped (PR #1 + #2): legend, scoring/zoning reference, parcel filters, and a Map/Satellite toggle (Mapbox imagery with key-free Esri fallback).
+- **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing parcels, Trigger.dev pipeline, FireCrawl Docker stack on `localhost:3002`, Next.js dashboard on Vercel (auto-deploy from `main`).
+- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403). Listings/auctions sources still blocked by anti-bot.
+- **Health:** 🟢 — pipeline + dashboard live; known data-source issues tracked in §11.
 
 ---
 
@@ -37,16 +37,17 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 
 | | |
 |---|---|
-| **Active phase** | **Phase 2 COMPLETE ✅** (2A–2D, all 10 views). Only remaining step: live Vercel deploy + DNS (operator). |
-| **Last completed task** | **Phase 2D — listings, admin & deploy prep** (2026-05-31). Listings & Auctions (view 4), Admin Health + Trigger re-run (view 8), Team roster feeding the name picker (view 9), Scoring re-rank preview (view 10). `scrape_runs_summary()` RPC + team_members write RLS. `vercel.json`. 121 tests green (98 pipeline + 23 web). 10/10 Playwright. Build clean. Merged to main. |
-| **Next task** | **Vercel deploy** of `apps/web` to `dashboard.executivecarwashpr.com` (operator: project link + env vars + CNAME). Then Phase 2 is fully shipped. |
-| **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md` — cross-session progress, locked decisions, cold-start facts. Read it before any Phase 2 work. |
-| **Last update** | 2026-05-31 |
+| **Active phase** | **Phase 2 shipped & live in production** ✅ (2A–2D, all 10 views) + post-Phase-2 map enhancements (PR #1 + #2) merged to `main` and deployed. |
+| **Last completed task** | **Map enhancements** (2026-06-06). PR #1: map legend, scoring/zoning reference dialog, parcel filter sidebar (municipio, zoning, lot tier, composite range, has-listing, tax-delinquent). PR #2: Map/Satellite toggle — Mapbox Satellite imagery (`NEXT_PUBLIC_MAPBOX_TOKEN`) with key-free Esri World Imagery fallback + Esri reference labels. 36 unit + Playwright E2E green. Both squash-merged; production auto-deployed. |
+| **Next task** | Verify Mapbox imagery on production (confirm token set in Vercel **Production** env). Open items unchanged: CRIM source discovery; listings/auction sources still anti-bot blocked. |
+| **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md`. Map-enhancements spec/plan: `docs/superpowers/specs/2026-06-04-map-legend-and-filters-design.md` + `docs/superpowers/plans/2026-06-04-map-legend-and-filters.md`. |
+| **Last update** | 2026-06-06 |
 
 ### What just happened
-- ✅ Built FireCrawl client, CRIM HTML parser, `scrape.crim-parcel`, `scrape.crim-municipio` (Tasks 26-29)
-- ✅ Smoke-tested `scrape.crim-parcel` against catastro `083-040-016-92` — task ran cleanly but returned `{ changed: false }` because the CRIM URL we guessed (`emaps.crimpr.net/crimpr/?catastro=...`) returns HTTP 403
-- 🟡 Need to discover the actual CRIM consultation URL pattern (same kind of discovery work we did for SIGE/MIPR)
+- ✅ Shipped map legend + scoring/zoning reference + parcel filter sidebar (PR #1), squash-merged to `main`
+- ✅ Shipped Map/Satellite basemap toggle: Mapbox imagery with key-free Esri fallback + reference labels (PR #2), squash-merged to `main`
+- ✅ Both auto-deployed to production via Vercel; commit author email fixed globally (`foleyb429@gmail.com`) so Vercel no longer blocks builds
+- 🟡 Confirm `NEXT_PUBLIC_MAPBOX_TOKEN` is present in Vercel's **Production** environment (build-time inlined; otherwise the map falls back to Esri)
 
 ### What's blocking us
 The CRIM consultation URL pattern. Plan defaulted to `https://emaps.crimpr.net/crimpr/?catastro=...` but that endpoint 403s. Likely candidates to explore: `catastro.crimpr.net/cdprpc/`, `consultas.crimpr.net`, the CRIM "Catastro Digital de Puerto Rico" portal at `satasgis.crimpr.net`.
@@ -162,7 +163,16 @@ car-wash-platform/
 | `MIPR_LAYER_URL` | ✅ | `https://sige.pr.gov/server/rest/services/MIPR/Calificacion/MapServer/0` |
 | `CRIM_CONSULTATION_URL` | 🟡 | `https://emaps.crimpr.net/crimpr/` — **wrong, needs discovery** |
 
-`.env.example` mirrors structure without secrets. Always update both together.
+**Dashboard (`apps/web/.env.local`, gitignored; mirror in `apps/web/.env.local.example`):**
+
+| Variable | Set? | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Client Supabase access (RLS) |
+| `DASHBOARD_PASSCODE` | ✅ | Shared passcode gate |
+| `TRIGGER_SECRET_KEY` | ✅ | Server-only — admin Health re-run button |
+| `NEXT_PUBLIC_MAPBOX_TOKEN` | 🟡 | Public `pk.*` token for Mapbox Satellite imagery. **Optional** — map falls back to free Esri imagery when unset. Build-time inlined, so it must exist in each Vercel environment (Production/Preview) to take effect. Restrict the token to project domains in the Mapbox dashboard. |
+
+`.env.example` / `.env.local.example` mirror structure without secrets. Always update both together.
 
 ---
 
