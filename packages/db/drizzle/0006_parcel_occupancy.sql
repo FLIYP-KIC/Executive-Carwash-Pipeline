@@ -45,8 +45,8 @@ RETURNS TABLE (
   SELECT
     p.catastro,
     LEAST(100, ROUND(
-      100.0 * COALESCE(SUM(ST_Area(ST_Intersection(p.geom, b.geom)::geography)), 0)
-      / NULLIF(ST_Area(p.geom::geography), 0), 2))::numeric AS coverage_pct,
+      (100.0 * COALESCE(SUM(ST_Area(ST_Intersection(p.geom, b.geom)::geography)), 0)
+      / NULLIF(ST_Area(p.geom::geography), 0))::numeric, 2)) AS coverage_pct,
     COUNT(b.id)::int AS building_count,
     COALESCE(ROUND(MAX(ST_Area(ST_Intersection(p.geom, b.geom)::geography))::numeric, 2), 0) AS largest_building_m2
   FROM public.parcels p
