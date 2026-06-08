@@ -37,6 +37,7 @@ export interface ParcelRow {
   assessed_per_m2: number | null;
   has_active_listing: boolean;
   tax_status: string | null;
+  occupancy_status: string | null;
 }
 
 function numCell(value: number | null): string | number {
@@ -78,6 +79,16 @@ const columns: ColumnDef<ParcelRow>[] = [
     accessorKey: "has_active_listing",
     header: "Listing",
     cell: (c) => (c.getValue<boolean>() ? "Yes" : "—"),
+  },
+  {
+    accessorKey: "occupancy_status",
+    header: "Occupancy",
+    cell: (c) => {
+      const v = c.getValue<string | null>();
+      if (!v) return "—";
+      const variant = v === "developed" ? "destructive" : v === "vacant" ? "default" : "secondary";
+      return <Badge variant={variant}>{v.replace("_", " ")}</Badge>;
+    },
   },
 ];
 
