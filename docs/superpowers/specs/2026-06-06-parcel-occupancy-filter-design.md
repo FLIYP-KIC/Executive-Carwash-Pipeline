@@ -41,7 +41,7 @@ Google Places (business) ─┘                                                 
                   effective occupancy = override ?? auto ──(parcels_geojson RPC)──→ badge · "hide developed" filter · detail card
 ```
 
-Runs **weekly, right after `cron.weekly-poi`** (which refreshes OSM + Places), per municipio. v1 operates on existing parcels (Dorado today, ~183); scales as other municipios' MIPR data fills in.
+**No new schedule.** Trigger.dev is near its 10-schedule cap (8 in use), so `analyze.parcel-occupancy` stays a **callable** task invoked from the **existing `cron.weekly-poi`** schedule (which already refreshes OSM + Places — our exact dependencies), fanned out across **all 10 municipios**. v1 targets all 10 (Dorado has parcel data today, ~183; the others compute as their MIPR data fills in — a no-op where no parcels exist yet).
 
 **Prerequisite:** `GOOGLE_PLACES_API_KEY` must be set in the Trigger.dev **Production** environment (currently missing — see `memory/pipeline-scheduling-open-items.md`). Without it, the classifier degrades to OSM-only with lower confidence (does not crash).
 
@@ -111,7 +111,7 @@ Inputs: `buildingCoveragePct`, `buildingCount`, `largestBuildingM2`, `parcelArea
 Bias toward flagging (recall) since output is non-destructive; team confirms edge cases on satellite.
 
 ### 5. Orchestration — `analyze.parcel-occupancy` (callable task)
-Input: `municipioCode`. Steps: ensure buildings fresh → coverage SQL → Places check (batched, rate-limited) → `classifyOccupancy` → upsert `parcel_occupancy.auto.*`. Logged via `scrape-run-logger`. Idempotent. Scheduled weekly after `weekly-poi`.
+Input: `municipioCode`. Steps: ensure buildings fresh → coverage SQL → Places check (batched, rate-limited) → `classifyOccupancy` → upsert `parcel_occupancy.auto.*`. Logged via `scrape-run-logger`. Idempotent. **Not a scheduled task** — invoked from the existing `cron.weekly-poi` schedule (after its OSM + Places fan-out), via `batchTriggerAndWait` across **all 10 municipios** from `@cw/config`. Keeps Trigger.dev at 8/10 schedules.
 
 ### 6. Dashboard surfacing (`apps/web`)
 - `parcels_geojson` RPC: add effective `occupancy_status` + `confidence` per feature.
