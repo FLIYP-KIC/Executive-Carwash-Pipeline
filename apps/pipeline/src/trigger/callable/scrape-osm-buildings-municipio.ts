@@ -38,16 +38,22 @@ export const scrapeOsmBuildingsMunicipio = task({
 
     await db.delete(osmBuildings).where(eq(osmBuildings.municipioCode, payload.municipioCode));
     const now = new Date();
-    for (const b of buildings) {
+    const rows = buildings.map((b) => ({
+      municipioCode: payload.municipioCode,
+      osmId: b.osmId,
+      geom: b.geom,
+      tags: b.tags,
+      fetchedAt: now,
+    }));
+
+    // Insert in chunks: a single round-trip per chunk instead of one per
+    // building. Per-row inserts exceeded the 600s maxDuration for larger
+    // municipios (DORADO has ~thousands of buildings).
+    const INSERT_CHUNK_SIZE = 500;
+    for (let i = 0; i < rows.length; i += INSERT_CHUNK_SIZE) {
       await db
         .insert(osmBuildings)
-        .values({
-          municipioCode: payload.municipioCode,
-          osmId: b.osmId,
-          geom: b.geom,
-          tags: b.tags,
-          fetchedAt: now,
-        })
+        .values(rows.slice(i, i + INSERT_CHUNK_SIZE))
         .onConflictDoNothing({ target: [osmBuildings.municipioCode, osmBuildings.osmId] });
     }
     return { buildings: buildings.length };
