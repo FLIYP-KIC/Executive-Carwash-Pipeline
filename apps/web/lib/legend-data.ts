@@ -56,6 +56,19 @@ export const LOT_TIER_LABELS: Record<LotTier, string> = {
   oversized: "larger than needed; may carry a cost premium",
 };
 
+export interface OccupancyLegendItem {
+  status: "vacant" | "likely_developed" | "developed" | "unknown";
+  label: string;
+  color: string;
+}
+
+export const OCCUPANCY_LEGEND: OccupancyLegendItem[] = [
+  { status: "vacant", label: "Vacant / developable", color: "#22c55e" },
+  { status: "likely_developed", label: "Likely developed", color: "#f59e0b" },
+  { status: "developed", label: "Developed (has buildings)", color: "#ef4444" },
+  { status: "unknown", label: "Unknown (no building data)", color: "#9ca3af" },
+];
+
 export interface ScoreDimension {
   key: keyof typeof scoringWeights.weights;
   label: string;

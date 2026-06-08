@@ -6,6 +6,7 @@ import {
   LOT_TIER_LABELS,
   LOT_TIER_RANGES,
   COMPETITOR_LEGEND,
+  OCCUPANCY_LEGEND,
 } from "@/lib/legend-data";
 import { SCORE_STOPS } from "@/lib/score-color";
 import { viableZoningCodes } from "@cw/config";
@@ -54,5 +55,11 @@ describe("legend-data", () => {
     for (const range of Object.values(LOT_TIER_RANGES)) {
       expect(range).toMatch(/acre/);
     }
+  });
+
+  it("labels every occupancy status", () => {
+    const keys = OCCUPANCY_LEGEND.map((o) => o.status).sort();
+    expect(keys).toEqual(["developed", "likely_developed", "unknown", "vacant"]);
+    for (const o of OCCUPANCY_LEGEND) expect(o.label.length).toBeGreaterThan(0);
   });
 });
