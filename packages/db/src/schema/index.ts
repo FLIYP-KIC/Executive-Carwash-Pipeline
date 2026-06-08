@@ -17,3 +17,5 @@ export * from "./parcel-tags";
 export * from "./dd-stages";
 export * from "./change-log";
 export * from "./scrape-runs";
+export * from "./osm-buildings";
+export * from "./parcel-occupancy";

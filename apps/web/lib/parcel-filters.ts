@@ -6,11 +6,13 @@ export interface ParcelFilters {
   maxComposite: number;
   hasListing: boolean;
   taxDelinquent: boolean;
+  hideDeveloped: boolean;
 }
 
 const DEFAULTS: ParcelFilters = {
   municipios: [], lotTiers: [], zoning: [],
   minComposite: 0, maxComposite: 100, hasListing: false, taxDelinquent: false,
+  hideDeveloped: false,
 };
 
 export const EMPTY_FILTERS: ParcelFilters = { ...DEFAULTS };
@@ -27,6 +29,7 @@ export function parseFilters(sp: URLSearchParams): ParcelFilters {
     maxComposite: sp.get("maxComposite") ? Number(sp.get("maxComposite")) : DEFAULTS.maxComposite,
     hasListing: sp.get("hasListing") === "1",
     taxDelinquent: sp.get("taxDelinquent") === "1",
+    hideDeveloped: sp.get("hideDeveloped") === "1",
   };
 }
 
@@ -39,6 +42,7 @@ export function toSearchParams(f: ParcelFilters): URLSearchParams {
   if (f.maxComposite !== DEFAULTS.maxComposite) sp.set("maxComposite", String(f.maxComposite));
   if (f.hasListing) sp.set("hasListing", "1");
   if (f.taxDelinquent) sp.set("taxDelinquent", "1");
+  if (f.hideDeveloped) sp.set("hideDeveloped", "1");
   return sp;
 }
 
@@ -51,5 +55,6 @@ export function activeFilterCount(f: ParcelFilters): number {
   if (f.maxComposite !== DEFAULTS.maxComposite) n++;
   if (f.hasListing) n++;
   if (f.taxDelinquent) n++;
+  if (f.hideDeveloped) n++;
   return n;
 }

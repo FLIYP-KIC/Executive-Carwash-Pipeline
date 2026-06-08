@@ -7,6 +7,8 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
@@ -424,6 +426,33 @@ export type Database = {
         }
         Relationships: []
       }
+      osm_buildings: {
+        Row: {
+          fetched_at: string
+          geom: unknown
+          id: number
+          municipio_code: string
+          osm_id: string
+          tags: Json
+        }
+        Insert: {
+          fetched_at?: string
+          geom: unknown
+          id?: number
+          municipio_code: string
+          osm_id: string
+          tags: Json
+        }
+        Update: {
+          fetched_at?: string
+          geom?: unknown
+          id?: number
+          municipio_code?: string
+          osm_id?: string
+          tags?: Json
+        }
+        Relationships: []
+      }
       parcel_notes: {
         Row: {
           author: string
@@ -454,6 +483,65 @@ export type Database = {
             foreignKeyName: "parcel_notes_catastro_parcels_catastro_fk"
             columns: ["catastro"]
             isOneToOne: false
+            referencedRelation: "parcels"
+            referencedColumns: ["catastro"]
+          },
+        ]
+      }
+      parcel_occupancy: {
+        Row: {
+          building_count: number | null
+          building_coverage_pct: number | null
+          catastro: string
+          computed_at: string | null
+          confidence: number | null
+          evidence: Json | null
+          has_nearby_business: boolean | null
+          largest_building_m2: number | null
+          occupancy_status: string | null
+          osm_building_data_available: boolean
+          override_at: string | null
+          override_by: string | null
+          override_note: string | null
+          override_status: string | null
+        }
+        Insert: {
+          building_count?: number | null
+          building_coverage_pct?: number | null
+          catastro: string
+          computed_at?: string | null
+          confidence?: number | null
+          evidence?: Json | null
+          has_nearby_business?: boolean | null
+          largest_building_m2?: number | null
+          occupancy_status?: string | null
+          osm_building_data_available?: boolean
+          override_at?: string | null
+          override_by?: string | null
+          override_note?: string | null
+          override_status?: string | null
+        }
+        Update: {
+          building_count?: number | null
+          building_coverage_pct?: number | null
+          catastro?: string
+          computed_at?: string | null
+          confidence?: number | null
+          evidence?: Json | null
+          has_nearby_business?: boolean | null
+          largest_building_m2?: number | null
+          occupancy_status?: string | null
+          osm_building_data_available?: boolean
+          override_at?: string | null
+          override_by?: string | null
+          override_note?: string | null
+          override_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parcel_occupancy_catastro_fkey"
+            columns: ["catastro"]
+            isOneToOne: true
             referencedRelation: "parcels"
             referencedColumns: ["catastro"]
           },
@@ -860,7 +948,7 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: {
           actor: string
-          catastro: string | null
+          catastro: string
           kind: string
           summary: string
           ts: string
@@ -868,30 +956,40 @@ export type Database = {
       }
       competitors_geojson: { Args: { p_bbox_only?: boolean }; Returns: Json }
       latest_rollups: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
-          aadt_max_corridor: number | null
-          aadt_max_corridor_name: string | null
-          attractiveness_score: number | null
-          competitor_count: number | null
-          competitors_per_10k_pop: number | null
+          aadt_max_corridor: number
+          aadt_max_corridor_name: string
+          attractiveness_score: number
+          competitor_count: number
+          competitors_per_10k_pop: number
           computed_at: string
-          median_assessed_per_m2: number | null
-          median_composite_score: number | null
-          median_hh_income_avg: number | null
+          median_assessed_per_m2: number
+          median_composite_score: number
+          median_hh_income_avg: number
           municipio_code: string
           name: string
-          pop_3mi_avg: number | null
+          pop_3mi_avg: number
           priority_tier: string
           scoring_version: string
-          top_composite_score: number | null
-          viable_parcel_count: number | null
+          top_composite_score: number
+          viable_parcel_count: number
+        }[]
+      }
+      parcel_building_stats: {
+        Args: { p_municipio: string }
+        Returns: {
+          building_count: number
+          catastro: string
+          coverage_pct: number
+          largest_building_m2: number
         }[]
       }
       parcel_detail: { Args: { p_catastro: string }; Returns: Json }
       parcels_geojson: {
         Args: {
           p_has_listing?: boolean
+          p_hide_developed?: boolean
           p_lot_tiers?: string[]
           p_max_composite?: number
           p_min_composite?: number
@@ -901,20 +999,20 @@ export type Database = {
         }
         Returns: Json
       }
-      traffic_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
       scrape_runs_summary: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
-          age_hours: number | null
-          finished_at: string | null
+          age_hours: number
+          finished_at: string
           pipeline_name: string
-          records_changed: number | null
-          records_failed: number | null
-          records_in: number | null
+          records_changed: number
+          records_failed: number
+          records_in: number
           started_at: string
           status: string
         }[]
       }
+      traffic_geojson: { Args: never; Returns: Json }
     }
     Enums: {
       [_ in never]: never
@@ -926,6 +1024,7 @@ export type Database = {
 }
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<

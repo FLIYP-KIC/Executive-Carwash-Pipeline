@@ -203,3 +203,4 @@ export function getMunicipioByCode(code: string): Municipio | undefined {
 }
 
 export * from "./census-variables";
+export * from "./occupancy";

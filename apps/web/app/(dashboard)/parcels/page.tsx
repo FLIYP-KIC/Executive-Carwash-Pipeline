@@ -23,6 +23,8 @@ interface ParcelProps {
   competition_score: number | null;
   availability_score: number | null;
   has_active_listing: boolean;
+  occupancy_status: string | null;
+  occupancy_confidence: number | null;
 }
 
 async function ParcelsContent({
@@ -48,6 +50,7 @@ async function ParcelsContent({
       p_max_composite: f.maxComposite,
       p_has_listing: f.hasListing,
       p_tax_delinquent: f.taxDelinquent,
+      p_hide_developed: f.hideDeveloped,
     }),
     supabase.rpc("competitors_geojson", { p_bbox_only: false }),
     supabase.rpc("traffic_geojson"),
@@ -76,6 +79,7 @@ async function ParcelsContent({
       assessed_per_m2: p.assessed_per_m2 != null ? Number(p.assessed_per_m2) : null,
       has_active_listing: Boolean(p.has_active_listing),
       tax_status: p.tax_status,
+      occupancy_status: p.occupancy_status ?? null,
     };
   });
 

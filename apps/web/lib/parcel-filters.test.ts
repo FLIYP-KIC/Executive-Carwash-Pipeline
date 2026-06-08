@@ -13,7 +13,7 @@ describe("parcel-filters", () => {
     expect(f).toEqual({
       municipios: [], lotTiers: [], zoning: [],
       minComposite: 0, maxComposite: 100,
-      hasListing: false, taxDelinquent: false,
+      hasListing: false, taxDelinquent: false, hideDeveloped: false,
     });
   });
 
@@ -31,6 +31,7 @@ describe("parcel-filters", () => {
     const f: ParcelFilters = {
       municipios: ["DORADO"], lotTiers: [], zoning: [],
       minComposite: 0, maxComposite: 100, hasListing: true, taxDelinquent: false,
+      hideDeveloped: false,
     };
     const sp = toSearchParams(f);
     expect(sp.get("municipios")).toBe("DORADO");
@@ -48,5 +49,16 @@ describe("parcel-filters", () => {
       })
     ).toBe(2);
     expect(activeFilterCount({ ...EMPTY_FILTERS, minComposite: 30 })).toBe(1);
+  });
+
+  it("parses and serializes hideDeveloped", () => {
+    expect(parseFilters(new URLSearchParams("hideDeveloped=1")).hideDeveloped).toBe(true);
+    expect(parseFilters(new URLSearchParams("")).hideDeveloped).toBe(false);
+    const sp = toSearchParams({ ...EMPTY_FILTERS, hideDeveloped: true });
+    expect(sp.get("hideDeveloped")).toBe("1");
+  });
+
+  it("counts hideDeveloped as an active filter", () => {
+    expect(activeFilterCount({ ...EMPTY_FILTERS, hideDeveloped: true })).toBe(1);
   });
 });

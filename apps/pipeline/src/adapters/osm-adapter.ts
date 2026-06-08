@@ -1,4 +1,4 @@
-import type { LineStringGeoJSON, PointGeoJSON } from "@cw/db";
+import type { LineStringGeoJSON, MultiPolygonGeoJSON, PointGeoJSON } from "@cw/db";
 import type { CompetitorType } from "@cw/types";
 import { classifyCompetitor } from "./competitor-classifier";
 
@@ -27,6 +27,12 @@ export interface OsmCompetitorRow {
   type: CompetitorType;
   location: PointGeoJSON;
   raw: unknown;
+}
+
+export interface OsmBuildingRow {
+  osmId: string;
+  geom: MultiPolygonGeoJSON;
+  tags: Record<string, string>;
 }
 
 export interface OsmMunicipioInput {
@@ -83,5 +89,29 @@ export class OsmAdapter {
       }
     }
     return { roads, competitors };
+  }
+
+  buildBuildingsQuery(bbox: OsmMunicipioInput["bbox"]): string {
+    const [[minLon, minLat], [maxLon, maxLat]] = bbox;
+    const b = `(${minLat},${minLon},${maxLat},${maxLon})`;
+    return `[out:json][timeout:90];(way["building"]${b};relation["building"]${b};);out geom;`;
+  }
+
+  async fetchBuildings(input: OsmMunicipioInput): Promise<OsmBuildingRow[]> {
+    const data = await this.fetchOverpass(this.buildBuildingsQuery(input.bbox));
+    const rows: OsmBuildingRow[] = [];
+    for (const el of data.elements ?? []) {
+      if (el.type !== "way" || !Array.isArray(el.geometry) || el.geometry.length < 4) continue;
+      const ring = el.geometry.map((p) => [p.lon, p.lat] as [number, number]);
+      const first = ring[0];
+      const last = ring[ring.length - 1];
+      if (first[0] !== last[0] || first[1] !== last[1]) ring.push(first);
+      rows.push({
+        osmId: `${el.type}/${el.id}`,
+        geom: { type: "MultiPolygon", coordinates: [[ring]] },
+        tags: el.tags ?? {},
+      });
+    }
+    return rows;
   }
 }

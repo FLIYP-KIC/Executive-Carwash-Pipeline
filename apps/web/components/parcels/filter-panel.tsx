@@ -158,6 +158,14 @@ export function FilterPanel() {
             />
             Tax delinquent
           </Label>
+          <Label className="font-normal">
+            <input
+              type="checkbox"
+              checked={draft.hideDeveloped}
+              onChange={(e) => setDraft((d) => ({ ...d, hideDeveloped: e.target.checked }))}
+            />
+            Hide developed parcels
+          </Label>
         </fieldset>
 
         <div className="mt-5 flex gap-2">

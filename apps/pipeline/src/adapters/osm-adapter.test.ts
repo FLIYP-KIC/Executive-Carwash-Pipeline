@@ -51,3 +51,39 @@ describe("OsmAdapter", () => {
     expect(competitors[0].location.coordinates).toEqual([-66.005, 18.005]);
   });
 });
+
+describe("OsmAdapter.fetchBuildings", () => {
+  const bbox: [[number, number], [number, number]] = [[-66.3, 18.4], [-66.2, 18.5]];
+
+  it("builds a buildings query with the correct bbox order", () => {
+    const a = new OsmAdapter(async () => ({ elements: [] }));
+    const q = a.buildBuildingsQuery(bbox);
+    expect(q).toContain("(18.4,-66.3,18.5,-66.2)");
+    expect(q).toContain('["building"]');
+    expect(q).toContain("out geom");
+  });
+
+  it("maps closed ways into MultiPolygon rows with osmId + tags", async () => {
+    const a = new OsmAdapter(async () => ({
+      elements: [
+        { type: "way", id: 42, tags: { building: "yes" },
+          geometry: [
+            { lat: 18.40, lon: -66.30 }, { lat: 18.40, lon: -66.29 },
+            { lat: 18.41, lon: -66.29 }, { lat: 18.40, lon: -66.30 },
+          ] },
+      ],
+    }));
+    const rows = await a.fetchBuildings({ bbox });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].osmId).toBe("way/42");
+    expect(rows[0].geom.type).toBe("MultiPolygon");
+    expect(rows[0].geom.coordinates[0][0][0]).toEqual([-66.3, 18.4]);
+  });
+
+  it("skips ways without enough geometry to form a ring", async () => {
+    const a = new OsmAdapter(async () => ({
+      elements: [{ type: "way", id: 1, tags: { building: "yes" }, geometry: [{ lat: 1, lon: 1 }] }],
+    }));
+    expect(await a.fetchBuildings({ bbox })).toHaveLength(0);
+  });
+});

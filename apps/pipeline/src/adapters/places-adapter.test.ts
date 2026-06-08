@@ -42,3 +42,22 @@ describe("PlacesAdapter", () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe("PlacesAdapter.hasBusinessNear", () => {
+  it("queries without a type filter and returns true when a place is found", async () => {
+    let sentBody: any;
+    const a = new PlacesAdapter(async (body) => {
+      sentBody = body;
+      return { places: [{ id: "x", location: { latitude: 18.4, longitude: -66.3 } }] };
+    });
+    const found = await a.hasBusinessNear({ center: [-66.3, 18.4], radiusM: 40 });
+    expect(found).toBe(true);
+    expect(sentBody.includedTypes).toBeUndefined();
+    expect(sentBody.locationRestriction.circle.radius).toBe(40);
+  });
+
+  it("returns false when no place is found", async () => {
+    const a = new PlacesAdapter(async () => ({ places: [] }));
+    expect(await a.hasBusinessNear({ center: [-66.3, 18.4], radiusM: 40 })).toBe(false);
+  });
+});

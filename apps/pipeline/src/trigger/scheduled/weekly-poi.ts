@@ -5,6 +5,8 @@ import { trafficSegments } from "@cw/db/schema";
 import { municipios } from "@cw/config";
 import { scrapeOsmMunicipio } from "../callable/scrape-osm-municipio.js";
 import { scrapePlacesMunicipio } from "../callable/scrape-places-municipio.js";
+import { scrapeOsmBuildingsMunicipio } from "../callable/scrape-osm-buildings-municipio.js";
+import { analyzeParcelOccupancy } from "../callable/analyze-parcel-occupancy.js";
 
 /** cron.weekly-poi — Sundays 05:00 AST. Google Places + OSM (roads + car-wash). */
 export const weeklyPoi = schedules.task({
@@ -31,6 +33,22 @@ export const weeklyPoi = schedules.task({
         options: { idempotencyKey: `places-${m.code}-${day}` },
       }))
     );
+    logger.log("Weekly POI: OSM buildings fan-out");
+    await scrapeOsmBuildingsMunicipio.batchTriggerAndWait(
+      municipios.map((m) => ({
+        payload: { municipioCode: m.code },
+        options: { idempotencyKey: `osm-buildings-${m.code}-${day}` },
+      }))
+    );
+
+    logger.log("Weekly POI: parcel occupancy fan-out");
+    await analyzeParcelOccupancy.batchTriggerAndWait(
+      municipios.map((m) => ({
+        payload: { municipioCode: m.code },
+        options: { idempotencyKey: `occupancy-${m.code}-${day}` },
+      }))
+    );
+
     return { status: "ok" as const };
   },
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SCORE_LEGEND, COMPETITOR_LEGEND, TRAFFIC_COLOR } from "@/lib/legend-data";
+import { SCORE_LEGEND, COMPETITOR_LEGEND, TRAFFIC_COLOR, OCCUPANCY_LEGEND } from "@/lib/legend-data";
 
 interface MapLegendProps {
   showCompetitors: boolean;
@@ -37,6 +37,21 @@ export function MapLegend({ showCompetitors, showTraffic }: MapLegendProps) {
                     {s.label}{" "}
                     <span className="text-muted-foreground">({s.range})</span>
                   </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="mb-1 font-medium text-muted-foreground">Occupancy</p>
+            <ul className="space-y-1">
+              {OCCUPANCY_LEGEND.map((o) => (
+                <li key={o.status} className="flex items-center gap-2">
+                  <span
+                    className="inline-block h-3 w-3 shrink-0 rounded-sm border"
+                    style={{ borderColor: o.color }}
+                  />
+                  <span>{o.label}</span>
                 </li>
               ))}
             </ul>

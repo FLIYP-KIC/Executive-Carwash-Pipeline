@@ -63,4 +63,16 @@ export class PlacesAdapter {
     }
     return rows;
   }
+
+  /** True if any operating establishment sits within radiusM of center. No type filter. */
+  async hasBusinessNear(input: NearbyInput): Promise<boolean> {
+    const [lon, lat] = input.center;
+    const data = await this.fetchPlaces({
+      maxResultCount: 1,
+      locationRestriction: {
+        circle: { center: { latitude: lat, longitude: lon }, radius: input.radiusM },
+      },
+    });
+    return (data.places ?? []).length > 0;
+  }
 }
