@@ -989,6 +989,7 @@ export type Database = {
       parcels_geojson: {
         Args: {
           p_has_listing?: boolean
+          p_hide_developed?: boolean
           p_lot_tiers?: string[]
           p_max_composite?: number
           p_min_composite?: number
