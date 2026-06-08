@@ -13,9 +13,9 @@
 ## 1. TL;DR
 
 - **What we're building:** A parcel-discovery pipeline + team dashboard for a new Mister CarWash-format express car wash in Puerto Rico.
-- **Where we are:** Pipeline (Phase 1) + dashboard (Phase 2) **live in production** at `dashboard.executivecarwashpr.com`. Post-Phase-2 map enhancements shipped (PR #1 + #2): legend, scoring/zoning reference, parcel filters, and a Map/Satellite toggle (Mapbox imagery with key-free Esri fallback).
+- **Where we are:** Pipeline (Phase 1) + dashboard (Phase 2) **live in production** at `dashboard.executivecarwashpr.com`. Post-Phase-2 enhancements shipped: map legend, scoring/zoning reference, parcel filters (PR #1), Map/Satellite toggle (PR #2), and parcel occupancy badges/filter — OSM buildings + Google Places (PR #3). Occupancy OSM-insert perf fix + DORADO data populated 2026-06-08.
 - **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing parcels, Trigger.dev pipeline, FireCrawl Docker stack on `localhost:3002`, Next.js dashboard on Vercel (auto-deploy from `main`).
-- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403). Listings/auctions sources still blocked by anti-bot.
+- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403). Listings/auctions sources still blocked by anti-bot. Confirm `GOOGLE_PLACES_API_KEY` in Trigger.dev prod env (occupancy degrades to OSM-only without it — §11).
 - **Health:** 🟢 — pipeline + dashboard live; known data-source issues tracked in §11.
 
 ---
@@ -38,16 +38,17 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | | |
 |---|---|
 | **Active phase** | **Phase 2 shipped & live in production** ✅ (2A–2D, all 10 views) + post-Phase-2 map enhancements (PR #1 + #2) merged to `main` and deployed. |
-| **Last completed task** | **Map enhancements** (2026-06-06). PR #1: map legend, scoring/zoning reference dialog, parcel filter sidebar (municipio, zoning, lot tier, composite range, has-listing, tax-delinquent). PR #2: Map/Satellite toggle — Mapbox Satellite imagery (`NEXT_PUBLIC_MAPBOX_TOKEN`) with key-free Esri World Imagery fallback + Esri reference labels. 36 unit + Playwright E2E green. Both squash-merged; production auto-deployed. |
-| **Next task** | Verify Mapbox imagery on production (confirm token set in Vercel **Production** env). Open items unchanged: CRIM source discovery; listings/auction sources still anti-bot blocked. |
-| **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md`. Map-enhancements spec/plan: `docs/superpowers/specs/2026-06-04-map-legend-and-filters-design.md` + `docs/superpowers/plans/2026-06-04-map-legend-and-filters.md`. |
-| **Last update** | 2026-06-06 |
+| **Last completed task** | **Parcel occupancy — OSM insert perf fix + DORADO smoke test** (2026-06-08). Smoke test caught `scrape.osm-buildings-municipio` timing out (per-row inserts, 32k buildings). Fixed with batched inserts (500/statement) → run completes in ~20s; `analyze.parcel-occupancy` then badged all 183 DORADO parcels (97 developed / 83 vacant / 3 likely_developed). Fix committed to `main` and **redeployed to Trigger.dev prod**. Occupancy filter feature itself shipped earlier as PR #3. |
+| **Next task** | Confirm `GOOGLE_PLACES_API_KEY` is set in the **Trigger.dev prod** environment (occupancy falls back to OSM-only without it — see §11). Backfill buildings + occupancy for the other 9 municipios. Still open: verify Mapbox token in Vercel Production; CRIM source discovery; listings/auction anti-bot. |
+| **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md`. Occupancy spec/plan: `docs/superpowers/specs/2026-06-06-parcel-occupancy-filter-design.md` + `docs/superpowers/plans/2026-06-06-parcel-occupancy-filter.md`. |
+| **Last update** | 2026-06-08 |
 
 ### What just happened
-- ✅ Shipped map legend + scoring/zoning reference + parcel filter sidebar (PR #1), squash-merged to `main`
-- ✅ Shipped Map/Satellite basemap toggle: Mapbox imagery with key-free Esri fallback + reference labels (PR #2), squash-merged to `main`
-- ✅ Both auto-deployed to production via Vercel; commit author email fixed globally (`foleyb429@gmail.com`) so Vercel no longer blocks builds
-- 🟡 Confirm `NEXT_PUBLIC_MAPBOX_TOKEN` is present in Vercel's **Production** environment (build-time inlined; otherwise the map falls back to Esri)
+- 🔴→✅ Smoke test surfaced a blocking bug: `scrape.osm-buildings-municipio` exceeded the 600s `maxDuration` for DORADO (per-row Supabase inserts; full set is 32,412 buildings). Fixed via batched inserts — run now completes in ~20s.
+- ✅ `analyze.parcel-occupancy` then badged all 183 DORADO parcels; data is live in Supabase (dashboard badges populate now)
+- ✅ Fix committed to `main` and shipped to Trigger.dev production via `pnpm --filter @cw/pipeline trigger:deploy`
+- 🟡 Confirm `GOOGLE_PLACES_API_KEY` exists in the Trigger.dev **prod** env — the dev smoke run used the local `.env` key; if prod lacks it, scheduled occupancy runs are OSM-only and `has_nearby_business` is always false
+- 🟡 Still pending: `NEXT_PUBLIC_MAPBOX_TOKEN` in Vercel Production; buildings/occupancy backfill for the other 9 municipios
 
 ### What's blocking us
 The CRIM consultation URL pattern. Plan defaulted to `https://emaps.crimpr.net/crimpr/?catastro=...` but that endpoint 403s. Likely candidates to explore: `catastro.crimpr.net/cdprpc/`, `consultas.crimpr.net`, the CRIM "Catastro Digital de Puerto Rico" portal at `satasgis.crimpr.net`.
@@ -341,6 +342,9 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-05-30 | **dashboard Phase 2B** (local) | passcode + RPCs | ✅ 5/5 Playwright: 2A three + map canvas mounts + row→detail score breakdown. RPCs verified: parcels_geojson(DORADO)=183, competitors=17, traffic=342, parcel_detail composite=33. `pnpm build` clean. | Phase 2B smoke. |
 | 2026-05-31 | **dashboard Phase 2C** (local) | passcode + writes | ✅ 6/6 Playwright incl. note→shortlist→activity round-trip. Caught + fixed missing anon SELECT RLS on workflow tables (2A omitted them). `activity_feed()`=197 pipeline rows. 116 tests green; `pnpm build` clean. | Phase 2C smoke. |
 | 2026-05-31 | **dashboard Phase 2D** (local) | passcode + admin | ✅ 10/10 Playwright (listings tabs, admin health/scoring/team). `scrape_runs_summary()`=3 pipelines. 121 tests green; `pnpm build` clean (all 10 routes). All 10 views built. | Phase 2D smoke. Vercel deploy = operator step. |
+| 2026-06-08 | `scrape.osm-buildings-municipio` | `{municipioCode:"DORADO"}` | 🔴 **TIMED_OUT** (`MAX_DURATION_EXCEEDED`, 600s) — only 3,825 of 32,412 rows inserted | **Bug caught by smoke test.** Per-row `INSERT` loop = one Supabase round-trip per building (~200/min); 32k buildings can't finish in 10 min. |
+| 2026-06-08 | `scrape.osm-buildings-municipio` (fixed) | `{municipioCode:"DORADO"}` | ✅ `{buildings: 32412}` in ~20s | Fix: batched insert (500 rows/statement) in `scrape-osm-buildings-municipio.ts`. Run via dev worker (writes same Supabase). **Shipped to prod via `trigger:deploy` 2026-06-08.** |
+| 2026-06-08 | `analyze.parcel-occupancy` | `{municipioCode:"DORADO"}` | ✅ `{analyzed: 183}` | All 183 DORADO parcels badged: 97 developed (avg conf 0.93) / 83 vacant / 3 likely_developed. Places nearby-business signal active (68 hits) — local `.env` key present. |
 
 ---
 
@@ -399,6 +403,12 @@ CRIM's replacement system is an ArcGIS Enterprise portal (`catastro.crimpr.net`)
 2. Update `CRIM_CONSULTATION_URL` to the live ArcGIS feature service URL
 3. Rewrite `CrimAdapter` to use ArcGIS token-auth (same pattern as `ArcGISClient`)
 4. Re-run smoke test for catastro `083-040-016-92`
+
+### 🟡 `GOOGLE_PLACES_API_KEY` likely unset in Trigger.dev prod (occupancy degraded)
+`analyze.parcel-occupancy` reads `process.env.GOOGLE_PLACES_API_KEY` for the nearby-business signal; if absent it logs a warning and runs **OSM-only** (`has_nearby_business` always false), which can shift borderline `developed` classifications. The 2026-06-08 DORADO smoke test ran via a local dev worker that loaded the key from `.env`, so it isn't proof the **prod** Trigger.dev environment has it. **Action:** confirm the key is set in the Trigger.dev prod env before relying on the scheduled weekly occupancy run. (Same key was extracted for Trigger.dev on 2026-06-06.)
+
+### 🟢 OSM buildings insert performance (resolved 2026-06-08)
+`scrape.osm-buildings-municipio` originally inserted one row per building (one Supabase round-trip each), which exceeded the 600s `maxDuration` for DORADO (32,412 buildings). Fixed with chunked inserts (`INSERT_CHUNK_SIZE = 500`) → ~20s. Shipped to prod. Pattern worth replicating if other tasks show the same per-row loop.
 
 ### 🟢 Trigger.dev v3 → v4 migration (deferred)
 CLI nags about v4.4.6 every dev run. Defer to Phase 1E. v4 has SDK breaking changes that would interrupt pipeline build momentum.
