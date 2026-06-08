@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScoreBreakdown, type ScoreRow } from "@/components/parcel-detail/score-breakdown";
+import { OccupancyCard } from "@/components/parcel-detail/occupancy-card";
 import { ParcelMiniMap } from "@/components/parcel-detail/parcel-mini-map";
 import { NotesThread, type Note } from "@/components/parcel-detail/notes-thread";
 import { TagChips } from "@/components/parcel-detail/tag-chips";
@@ -45,7 +46,7 @@ export default async function ParcelDetailPage({
   if (!detail || !detail.parcel) notFound();
   const p = detail.parcel;
 
-  const [notesRes, tagsRes, ddRes] = await Promise.all([
+  const [notesRes, tagsRes, ddRes, occRes] = await Promise.all([
     supabase
       .from("parcel_notes")
       .select("id, author, body, created_at")
@@ -59,10 +60,18 @@ export default async function ParcelDetailPage({
       .is("exited_at", null)
       .order("entered_at", { ascending: false })
       .limit(1),
+    supabase
+      .from("parcel_occupancy")
+      .select(
+        "occupancy_status, override_status, confidence, building_coverage_pct, building_count, has_nearby_business"
+      )
+      .eq("catastro", catastro)
+      .maybeSingle(),
   ]);
   const notes = (notesRes.data ?? []) as Note[];
   const tags = (tagsRes.data ?? []).map((t) => t.tag);
   const currentStage = ddRes.data?.[0]?.stage ?? null;
+  const occ = occRes.data ?? null;
 
   const fmt = (n: number | null | undefined, prefix = "") =>
     n == null ? "—" : `${prefix}${Number(n).toLocaleString()}`;
@@ -116,7 +125,18 @@ export default async function ParcelDetailPage({
           <ParcelMiniMap geometry={p.geometry} />
         </div>
 
-        <ScoreBreakdown score={detail.score} />
+        <div className="space-y-6">
+          <ScoreBreakdown score={detail.score} />
+          <OccupancyCard
+            catastro={p.catastro}
+            effectiveStatus={occ?.override_status ?? occ?.occupancy_status ?? null}
+            isOverride={Boolean(occ?.override_status)}
+            confidence={occ?.confidence ?? null}
+            coveragePct={occ?.building_coverage_pct ?? null}
+            buildingCount={occ?.building_count ?? null}
+            hasNearbyBusiness={occ?.has_nearby_business ?? null}
+          />
+        </div>
       </div>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
