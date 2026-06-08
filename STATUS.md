@@ -15,7 +15,7 @@
 - **What we're building:** A parcel-discovery pipeline + team dashboard for a new Mister CarWash-format express car wash in Puerto Rico.
 - **Where we are:** Pipeline (Phase 1) + dashboard (Phase 2) **live in production** at `dashboard.executivecarwashpr.com`. Post-Phase-2 enhancements shipped: map legend, scoring/zoning reference, parcel filters (PR #1), Map/Satellite toggle (PR #2), and parcel occupancy badges/filter — OSM buildings + Google Places (PR #3). Occupancy OSM-insert perf fix + DORADO data populated 2026-06-08.
 - **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing parcels, Trigger.dev pipeline, FireCrawl Docker stack on `localhost:3002`, Next.js dashboard on Vercel (auto-deploy from `main`).
-- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403). Listings/auctions sources still blocked by anti-bot. Confirm `GOOGLE_PLACES_API_KEY` in Trigger.dev prod env (occupancy degrades to OSM-only without it — §11).
+- **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403). Listings/auctions sources still blocked by anti-bot. (`GOOGLE_PLACES_API_KEY` now set in Trigger.dev prod ✅.)
 - **Health:** 🟢 — pipeline + dashboard live; known data-source issues tracked in §11.
 
 ---
@@ -39,7 +39,7 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 |---|---|
 | **Active phase** | **Phase 2 shipped & live in production** ✅ (2A–2D, all 10 views) + post-Phase-2 map enhancements (PR #1 + #2) merged to `main` and deployed. |
 | **Last completed task** | **Parcel occupancy — OSM insert perf fix + DORADO smoke test** (2026-06-08). Smoke test caught `scrape.osm-buildings-municipio` timing out (per-row inserts, 32k buildings). Fixed with batched inserts (500/statement) → run completes in ~20s; `analyze.parcel-occupancy` then badged all 183 DORADO parcels (97 developed / 83 vacant / 3 likely_developed). Fix committed to `main` and **redeployed to Trigger.dev prod**. Occupancy filter feature itself shipped earlier as PR #3. |
-| **Next task** | Confirm `GOOGLE_PLACES_API_KEY` is set in the **Trigger.dev prod** environment (occupancy falls back to OSM-only without it — see §11). Backfill buildings + occupancy for the other 9 municipios. Still open: verify Mapbox token in Vercel Production; CRIM source discovery; listings/auction anti-bot. |
+| **Next task** | Backfill buildings + occupancy for the other 9 municipios (only DORADO populated so far). Still open: verify Mapbox token in Vercel Production; CRIM source discovery; listings/auction anti-bot. (`GOOGLE_PLACES_API_KEY` now set in Trigger.dev prod ✅.) |
 | **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md`. Occupancy spec/plan: `docs/superpowers/specs/2026-06-06-parcel-occupancy-filter-design.md` + `docs/superpowers/plans/2026-06-06-parcel-occupancy-filter.md`. |
 | **Last update** | 2026-06-08 |
 
@@ -404,8 +404,8 @@ CRIM's replacement system is an ArcGIS Enterprise portal (`catastro.crimpr.net`)
 3. Rewrite `CrimAdapter` to use ArcGIS token-auth (same pattern as `ArcGISClient`)
 4. Re-run smoke test for catastro `083-040-016-92`
 
-### 🟡 `GOOGLE_PLACES_API_KEY` likely unset in Trigger.dev prod (occupancy degraded)
-`analyze.parcel-occupancy` reads `process.env.GOOGLE_PLACES_API_KEY` for the nearby-business signal; if absent it logs a warning and runs **OSM-only** (`has_nearby_business` always false), which can shift borderline `developed` classifications. The 2026-06-08 DORADO smoke test ran via a local dev worker that loaded the key from `.env`, so it isn't proof the **prod** Trigger.dev environment has it. **Action:** confirm the key is set in the Trigger.dev prod env before relying on the scheduled weekly occupancy run. (Same key was extracted for Trigger.dev on 2026-06-06.)
+### 🟢 `GOOGLE_PLACES_API_KEY` in Trigger.dev prod (resolved 2026-06-08)
+`analyze.parcel-occupancy` reads `process.env.GOOGLE_PLACES_API_KEY` for the nearby-business signal; without it the task runs OSM-only (`has_nearby_business` always false). Brad added the key to the Trigger.dev **Production** environment on 2026-06-08, so scheduled occupancy runs get the full Places signal. (Env vars are runtime — no redeploy needed; will be exercised on the next prod/scheduled run.)
 
 ### 🟢 OSM buildings insert performance (resolved 2026-06-08)
 `scrape.osm-buildings-municipio` originally inserted one row per building (one Supabase round-trip each), which exceeded the 600s `maxDuration` for DORADO (32,412 buildings). Fixed with chunked inserts (`INSERT_CHUNK_SIZE = 500`) → ~20s. Shipped to prod. Pattern worth replicating if other tasks show the same per-row loop.
