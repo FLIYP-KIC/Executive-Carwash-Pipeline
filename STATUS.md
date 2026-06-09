@@ -14,7 +14,7 @@
 
 - **What we're building:** A parcel-discovery pipeline + team dashboard for a new Mister CarWash-format express car wash in Puerto Rico.
 - **Where we are:** Pipeline (Phase 1) + dashboard (Phase 2) **live in production** at `dashboard.executivecarwashpr.com`. Post-Phase-2 enhancements shipped: map legend, scoring/zoning reference, parcel filters (PR #1), Map/Satellite toggle (PR #2), and parcel occupancy badges/filter — OSM buildings + Google Places (PR #3). Occupancy OSM-insert perf fix + DORADO data populated 2026-06-08.
-- **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing parcels, Trigger.dev pipeline, FireCrawl Docker stack on `localhost:3002`, Next.js dashboard on Vercel (auto-deploy from `main`).
+- **Working systems:** Supabase (17 tables, PostGIS 3.3), 10 PR municipios seeded, MIPR scraper producing parcels for **all 10/10 municipios** (Carolina + Ponce added 2026-06-09 via per-municipio zoning codes), Trigger.dev pipeline, FireCrawl Docker stack on `localhost:3002`, Next.js dashboard on Vercel (auto-deploy from `main`).
 - **Open blockers:** CRIM URL pattern needs live discovery (current default returns 403). Listings/auctions sources still blocked by anti-bot. (`GOOGLE_PLACES_API_KEY` now set in Trigger.dev prod ✅.)
 - **Health:** 🟢 — pipeline + dashboard live; known data-source issues tracked in §11.
 
@@ -38,10 +38,10 @@ This codebase covers the data pipeline. The dashboard is Phase 2.
 | | |
 |---|---|
 | **Active phase** | **Phase 2 shipped & live in production** ✅ (2A–2D, all 10 views) + post-Phase-2 map enhancements (PR #1 + #2) merged to `main` and deployed. |
-| **Last completed task** | **Parcel occupancy — OSM insert perf fix + DORADO smoke test** (2026-06-08). Smoke test caught `scrape.osm-buildings-municipio` timing out (per-row inserts, 32k buildings). Fixed with batched inserts (500/statement) → run completes in ~20s; `analyze.parcel-occupancy` then badged all 183 DORADO parcels (97 developed / 83 vacant / 3 likely_developed). Fix committed to `main` and **redeployed to Trigger.dev prod**. Occupancy filter feature itself shipped earlier as PR #3. |
-| **Next task** | **NEW OBJECTIVE: Carolina + Ponce have 0 parcels** (dashboard shows 8/10 — see §11). Then: backfill buildings + occupancy for the 7 parcel-bearing municipios that lack occupancy (only DORADO computed so far). Still open: verify Mapbox token in Vercel Production; CRIM source discovery; listings/auction anti-bot. (`GOOGLE_PLACES_API_KEY` now set in Trigger.dev prod ✅.) |
+| **Last completed task** | **Carolina + Ponce zoning-code fix** (2026-06-09). Diagnosed the 8/10 dashboard gap as a zoning-taxonomy mismatch (autonomous municipios use non-JP calificación codes; verified via MIPR `descrip`). Added per-municipio `getViableZoningCodes()` resolver (commit `30a5065`); backfilled via dev worker → Carolina 412 + Ponce 241 parcels scored, board now **10/10**. ⚠️ Pipeline still needs a Trigger.dev **prod redeploy**. (Prev: OSM insert perf fix + DORADO occupancy, 2026-06-08.) |
+| **Next task** | **Redeploy pipeline to Trigger.dev prod** so scheduled runs keep Carolina/Ponce populated (zoning-code fix `30a5065` is committed+pushed but backfill ran on dev worker — see §11). Then: backfill buildings + occupancy for the 9 parcel-bearing municipios lacking occupancy (only DORADO computed). Audit whether other municipios use autonomous zoning codes too. Still open: Mapbox token in Vercel Production; CRIM source discovery; listings/auction anti-bot. |
 | **Phase 2 tracker** | 📋 `docs/superpowers/PHASE-2-TRACKER.md`. Occupancy spec/plan: `docs/superpowers/specs/2026-06-06-parcel-occupancy-filter-design.md` + `docs/superpowers/plans/2026-06-06-parcel-occupancy-filter.md`. |
-| **Last update** | 2026-06-08 |
+| **Last update** | 2026-06-09 |
 
 ### What just happened
 - 🔴→✅ Smoke test surfaced a blocking bug: `scrape.osm-buildings-municipio` exceeded the 600s `maxDuration` for DORADO (per-row Supabase inserts; full set is 32,412 buildings). Fixed via batched inserts — run now completes in ~20s.
@@ -345,6 +345,9 @@ Lot tier thresholds (acres): `tight` 0.75-1.0 / `standard` 1.0-1.5 / `generous` 
 | 2026-06-08 | `scrape.osm-buildings-municipio` | `{municipioCode:"DORADO"}` | 🔴 **TIMED_OUT** (`MAX_DURATION_EXCEEDED`, 600s) — only 3,825 of 32,412 rows inserted | **Bug caught by smoke test.** Per-row `INSERT` loop = one Supabase round-trip per building (~200/min); 32k buildings can't finish in 10 min. |
 | 2026-06-08 | `scrape.osm-buildings-municipio` (fixed) | `{municipioCode:"DORADO"}` | ✅ `{buildings: 32412}` in ~20s | Fix: batched insert (500 rows/statement) in `scrape-osm-buildings-municipio.ts`. Run via dev worker (writes same Supabase). **Shipped to prod via `trigger:deploy` 2026-06-08.** |
 | 2026-06-08 | `analyze.parcel-occupancy` | `{municipioCode:"DORADO"}` | ✅ `{analyzed: 183}` | All 183 DORADO parcels badged: 97 developed (avg conf 0.93) / 83 vacant / 3 likely_developed. Places nearby-business signal active (68 hits) — local `.env` key present. |
+| 2026-06-09 | `scrape.mipr-municipio` | `{municipioCode:"CAROLINA"}` | ✅ `{recordsIn:438, recordsAdded:438}` → 412 unique in table | After per-municipio zoning fix (`30a5065`). Codes: I-1 232, C-2 52, IL-1 35, C-4 26, C-6 19, C-1 15, IL-2 9, CT-3 8, CT-2 6, C-5 5, C-3 3, CC-1 2. Ran on dev worker. |
+| 2026-06-09 | `scrape.mipr-municipio` | `{municipioCode:"PONCE"}` | ✅ `{recordsIn:279, recordsAdded:279}` → 241 unique | Codes: DI.1 216, DI.2 24, C 1. (CT/CM excluded — residential "Comunidad".) |
+| 2026-06-09 | `score.compute-batch` + `score.rollups` | CAROLINA, PONCE, `{}` | ✅ scored 412 + 241; rollups `{written:10}` | Board now shows **10/10 municipios**. |
 
 ---
 
@@ -407,8 +410,12 @@ CRIM's replacement system is an ArcGIS Enterprise portal (`catastro.crimpr.net`)
 ### 🟢 `GOOGLE_PLACES_API_KEY` in Trigger.dev prod (resolved 2026-06-08)
 `analyze.parcel-occupancy` reads `process.env.GOOGLE_PLACES_API_KEY` for the nearby-business signal; without it the task runs OSM-only (`has_nearby_business` always false). Brad added the key to the Trigger.dev **Production** environment on 2026-06-08, so scheduled occupancy runs get the full Places signal. (Env vars are runtime — no redeploy needed; will be exercised on the next prod/scheduled run.)
 
-### 🔴 Carolina + Ponce have zero parcels (dashboard shows 8/10)
-Verified 2026-06-08: `public.parcels` has **0 rows** for `CAROLINA` (P1) and `PONCE` (P2); the other 8 are populated (BAYAMON 422, CAGUAS 422, AGUADILLA 253, MAYAGUEZ 228, DORADO 183, ARECIBO 164, ISABELA 43, SAN_JUAN 2). The Municipios board "ranked by viable parcel count" faithfully shows only the 8 — it's a **data gap, not a display bug**. Config for both is correct (codes/fips/mipr_name). The crons that should populate them ARE running (`cron.daily-p1` covers Carolina, last 06-08 08:01; `cron.weekly-spine` covers Ponce, last 06-07), yet rows don't land. `scrape_runs` only logs at cron-orchestrator level, so per-municipio MIPR failures are invisible there — check Trigger.dev run history. **Top hypothesis:** both are large municipios; MIPR ingestion may fail/timeout for large ones (same flavor as the OSM insert timeout just fixed). Leads: (1) manually trigger `scrape.mipr-municipio` for CAROLINA/PONCE and read logs; (2) inspect `mipr-adapter.ts` for size/pagination/maxDuration limits; (3) confirm MIPR returns matching parcels for these two. Full brief in project memory `carolina-ponce-missing-parcels`.
+### 🟢 Carolina + Ponce zero parcels — RESOLVED 2026-06-09 (zoning-taxonomy mismatch)
+**Root cause:** Carolina and Ponce are autonomous municipios; their Plan de Ordenación Territorial uses calificación vocabularies different from the JP standard (`C-I/C-T/C-L/I-L`) that `viableZoningCodes` assumed, so the MIPR query matched almost nothing → 0 viable parcels. NOT a pipeline/MIPR bug and NOT truly "none." Diagnosed via the MIPR service `descrip` field (e.g. Ponce `CT` = "Comunidad Tradicional"/residential, not Comercial Turístico).
+**Fix (commit `30a5065`):** split config into `defaultViableZoningCodes` + per-municipio `municipioViableZoningCodes` + `getViableZoningCodes()` resolver; `scrape.mipr-municipio` now resolves codes per municipio; `viableZoningCodes` is the union for dashboard filter/labels. Carolina codes: CC-1, C-1..C-6, CT-1/2/3, I-1, IL-1, IL-2. Ponce: C, DI.1, DI.2.
+**Backfill (dev worker → same Supabase):** Carolina 412 parcels (412 scored), Ponce 241 (241 scored); `score.rollups` wrote all 10 → board now shows **10/10**.
+**⚠️ Still needed:** redeploy pipeline to **Trigger.dev prod** (`pnpm --filter @cw/pipeline trigger:deploy`) so scheduled runs keep Carolina/Ponce populated — the backfill ran on the dev worker; prod still has the old codes.
+**Follow-up:** the other 8 municipios may be under-counted if they also use autonomous codes — audit `descrip` coverage per municipio. Full brief: project memory `carolina-ponce-missing-parcels`.
 
 ### 🟢 OSM buildings insert performance (resolved 2026-06-08)
 `scrape.osm-buildings-municipio` originally inserted one row per building (one Supabase round-trip each), which exceeded the 600s `maxDuration` for DORADO (32,412 buildings). Fixed with chunked inserts (`INSERT_CHUNK_SIZE = 500`) → ~20s. Shipped to prod. Pattern worth replicating if other tasks show the same per-row loop.
