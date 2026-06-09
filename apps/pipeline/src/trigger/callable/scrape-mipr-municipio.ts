@@ -3,7 +3,7 @@ import { MunicipioPayload, parsePayload } from "../../shared/payload-schemas";
 import { inArray } from "drizzle-orm";
 import { db } from "@cw/db";
 import { parcels, changeLog } from "@cw/db/schema";
-import { viableZoningCodes, getMunicipioByCode } from "@cw/config";
+import { getViableZoningCodes, getMunicipioByCode } from "@cw/config";
 import { ArcGISClient } from "../../adapters/arcgis-client";
 import { MiprAdapter, type MiprParcelRow } from "../../adapters/mipr-adapter";
 import { diffParcel } from "../../shared/change-log-differ";
@@ -40,7 +40,10 @@ export const scrapeMiprMunicipio = task({
       );
     }
 
-    const adapter = new MiprAdapter(new ArcGISClient(baseUrl), viableZoningCodes);
+    const adapter = new MiprAdapter(
+      new ArcGISClient(baseUrl),
+      getViableZoningCodes(municipio.code)
+    );
     const fresh = await adapter.fetchMunicipioParcels({
       code: municipio.code,
       miprName: municipio.mipr_name,

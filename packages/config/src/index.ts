@@ -169,16 +169,72 @@ export const municipios: Municipio[] = [
 ];
 
 /**
- * PR JP *Calificación* codes viable for express car wash development.
- * Verified live 2026-05-27 against the MIPR Calificación layer.
- * These are NOT the legacy Reglamento Conjunto codes (C-2, C-3, etc.).
+ * Default JP *Calificación* codes viable for express car wash development.
+ * Verified live 2026-05-27 against the MIPR Calificación layer. Used by
+ * municipios that follow the Junta de Planificación statewide taxonomy
+ * (e.g. Dorado, Bayamón).
  */
-export const viableZoningCodes: string[] = [
+export const defaultViableZoningCodes: string[] = [
   "C-I", // Comercial Intermedio
   "C-T", // Comercial Turístico
   "C-L", // Comercial Liviano
   "I-L", // Industrial Liviano
 ];
+
+/**
+ * Per-municipio overrides for autonomous municipalities whose Plan de
+ * Ordenación Territorial uses its own calificación vocabulary. Codes were
+ * verified live against the MIPR Calificación service `descrip` field
+ * (2026-06-08).
+ *
+ * CRITICAL: code strings are NOT globally consistent across municipios —
+ * e.g. Ponce "CT" = "Comunidad Tradicional" (residential), NOT "Comercial
+ * Turístico". Viable codes must therefore be resolved PER MUNICIPIO via
+ * getViableZoningCodes(), never matched as a global union during ingestion.
+ */
+export const municipioViableZoningCodes: Record<string, string[]> = {
+  CAROLINA: [
+    "CC-1", // Comercial Carolina Uno
+    "C-1", // Comercial Local
+    "C-2", // Comercial Central Intermedio
+    "C-3", // Comercial Central
+    "C-4", // Centros de Mercadeo
+    "C-5", // Centros de Recreación Comercial Extensa
+    "C-6", // Comercial de Servicios Vecinales
+    "CT-1", // Comercial Turístico en Solar Pequeño, Intensidad Intermedia
+    "CT-2", // Comercial Turístico en Solar Pequeño, Intensidad Semi-Alta
+    "CT-3", // Comercial Turístico de Alta Intensidad
+    "I-1", // Industrial Liviano
+    "IL-1", // Industrial Liviano Limitado
+    "IL-2", // Industrial Pesado Limitado
+  ],
+  PONCE: [
+    "C", // Comercial
+    "DI.1", // Desarrollo Industrial 1
+    "DI.2", // Desarrollo Industrial 2
+  ],
+};
+
+/**
+ * Resolve the viable zoning codes to use when ingesting a municipio:
+ * its autonomous-plan override if defined, otherwise the JP-standard default.
+ */
+export function getViableZoningCodes(municipioCode: string): string[] {
+  return municipioViableZoningCodes[municipioCode] ?? defaultViableZoningCodes;
+}
+
+/**
+ * Union of every viable code across all municipios. For dashboard filter
+ * options and label coverage ONLY — do not use for ingestion filtering
+ * (use getViableZoningCodes per municipio, since codes are not globally
+ * consistent).
+ */
+export const viableZoningCodes: string[] = Array.from(
+  new Set([
+    ...defaultViableZoningCodes,
+    ...Object.values(municipioViableZoningCodes).flat(),
+  ])
+);
 
 /**
  * Composite scoring weights. Must sum to 1.00. Bump scoring_version

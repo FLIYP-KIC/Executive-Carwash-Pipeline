@@ -31,12 +31,33 @@ export const COMPETITOR_LEGEND: SwatchItem[] = [
 // Traffic line color — mirror parcel-map.tsx.
 export const TRAFFIC_COLOR = "#2563eb";
 
-// PR JP Calificación codes viable for express car wash.
+// PR Calificación codes viable for express car wash. Includes JP-standard
+// codes plus autonomous-municipio overrides (Carolina, Ponce). Must cover
+// every code in @cw/config viableZoningCodes (enforced by legend-data.test).
 export const ZONING_LABELS: Record<string, string> = {
+  // JP-standard (Dorado, Bayamón, etc.)
   "C-I": "Commercial – Intermediate",
   "C-T": "Commercial – Tourist",
   "C-L": "Commercial – Light",
   "I-L": "Industrial – Light",
+  // Carolina (autonomous plan)
+  "CC-1": "Commercial – Carolina Center",
+  "C-1": "Commercial – Local",
+  "C-2": "Commercial – Central Intermediate",
+  "C-3": "Commercial – Central",
+  "C-4": "Commercial – Marketing Centers",
+  "C-5": "Commercial – Recreation (Extensive)",
+  "C-6": "Commercial – Neighborhood Services",
+  "CT-1": "Tourist Commercial – Small Lot, Intermediate",
+  "CT-2": "Tourist Commercial – Small Lot, Semi-High",
+  "CT-3": "Tourist Commercial – High Intensity",
+  "I-1": "Industrial – Light",
+  "IL-1": "Industrial – Light (Limited)",
+  "IL-2": "Industrial – Heavy (Limited)",
+  // Ponce (autonomous plan)
+  C: "Commercial",
+  "DI.1": "Industrial Development 1",
+  "DI.2": "Industrial Development 2",
 };
 
 // Acreage ranges that match classifyLotTier() in apps/pipeline/src/adapters/mipr-adapter.ts.
