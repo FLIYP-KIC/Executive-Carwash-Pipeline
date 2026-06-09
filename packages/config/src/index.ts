@@ -169,28 +169,42 @@ export const municipios: Municipio[] = [
 ];
 
 /**
- * Default JP *Calificación* codes viable for express car wash development.
- * Verified live 2026-05-27 against the MIPR Calificación layer. Used by
- * municipios that follow the Junta de Planificación statewide taxonomy
- * (e.g. Dorado, Bayamón).
+ * Default *Calificación* codes viable for express car wash development, used
+ * by municipios that follow the Junta de Planificación statewide taxonomy
+ * (e.g. Dorado, Bayamón, Caguas, Aguadilla, Mayagüez, Isabela).
+ *
+ * Includes the JP-standard core plus universal commercial / mixed-use codes
+ * confirmed via the MIPR `descrip` field across the 10-municipio audit
+ * (2026-06-09). Heavy industrial (I-P "Industrial Pesado") is intentionally
+ * excluded.
  */
 export const defaultViableZoningCodes: string[] = [
+  // JP-standard core
   "C-I", // Comercial Intermedio
   "C-T", // Comercial Turístico
   "C-L", // Comercial Liviano
   "I-L", // Industrial Liviano
+  // Universal commercial / mixed-use additions (2026-06-09 audit)
+  "C-C", // Comercial Central / Centro Comercial
+  "RC-E", // Recreación Comercial Extensa
+  "C-1", // Comercial Local (e.g. Isabela)
+  "R-C", // Residencial Comercial (mixed-use)
+  "RC-M", // Residencial Comercial Mixto (mixed-use)
 ];
 
 /**
  * Per-municipio overrides for autonomous municipalities whose Plan de
  * Ordenación Territorial uses its own calificación vocabulary. Codes were
  * verified live against the MIPR Calificación service `descrip` field
- * (2026-06-08).
+ * (2026-06-08 / 2026-06-09 audit).
  *
  * CRITICAL: code strings are NOT globally consistent across municipios —
  * e.g. Ponce "CT" = "Comunidad Tradicional" (residential), NOT "Comercial
  * Turístico". Viable codes must therefore be resolved PER MUNICIPIO via
  * getViableZoningCodes(), never matched as a global union during ingestion.
+ *
+ * Policy: heavy industrial (Industrial Pesado: I-P, I-2, IL-2) is excluded;
+ * residential-commercial mixed-use (R-C, RC-M, RC-1) is included.
  */
 export const municipioViableZoningCodes: Record<string, string[]> = {
   CAROLINA: [
@@ -206,12 +220,46 @@ export const municipioViableZoningCodes: Record<string, string[]> = {
     "CT-3", // Comercial Turístico de Alta Intensidad
     "I-1", // Industrial Liviano
     "IL-1", // Industrial Liviano Limitado
-    "IL-2", // Industrial Pesado Limitado
+    "RC-1", // Residencial Comercial Uno (mixed-use)
+    // NOTE: IL-2 (Industrial Pesado Limitado) intentionally excluded — heavy.
   ],
   PONCE: [
     "C", // Comercial
     "DI.1", // Desarrollo Industrial 1
     "DI.2", // Desarrollo Industrial 2
+  ],
+  SAN_JUAN: [
+    // Autonomous scheme — almost no JP-standard commercial land.
+    "C-I", // Comercial Intermedio
+    "C-T", // Comercial Turístico
+    "C-L", // Comercial Liviano
+    "I-L", // Industrial Liviano
+    "C-1", // Comercial Local
+    "C-2", // Comercial Central Intermedio
+    "C-3", // Comercial Central
+    "C-4", // Comercial de Centro de Mercadeo
+    "C-5", // Centros de Recreación Comercial Extensa
+    "C-6", // Comercial de Servicios Vecinales
+    "C-C", // Comercial Central
+    "CRE", // Comercial Regional
+    "CT", // Comercial Turístico
+    "CT-1", // Comercial Turístico de Intensidad Intermedia
+    "CT-2", // Comercial Turístico de Intensidad Semi-Alta
+    "CT-3", // Comercial Turístico de Alta Intensidad
+    "CO-1", // Comercial de Oficina Uno
+    "CO-2", // Comercial de Oficina Dos
+    "I-1", // Industrial (Industrias Livianas)
+    "IL-1", // Industrial (Industrias Livianas Limitadas)
+    "ZU-I1", // Zona de Uso Industrial - Uno
+    "RC-1", // Residencial Comercial (mixed-use)
+    // NOTE: I-2 (Industrial Pesado) intentionally excluded — heavy.
+  ],
+  ARECIBO: [
+    // JP-standard taxonomy plus Arecibo-specific industrial/tourist codes.
+    ...defaultViableZoningCodes,
+    "I", // Industrial
+    "CT-I", // Comercial Turístico Intermedio
+    "CT-L", // Comercial Turístico Liviano
   ],
 };
 

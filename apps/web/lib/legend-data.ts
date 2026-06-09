@@ -58,6 +58,20 @@ export const ZONING_LABELS: Record<string, string> = {
   C: "Commercial",
   "DI.1": "Industrial Development 1",
   "DI.2": "Industrial Development 2",
+  // Universal commercial / mixed-use + autonomous extras (2026-06-09 audit)
+  "C-C": "Commercial – Central",
+  CRE: "Commercial – Regional",
+  CT: "Commercial – Tourist",
+  "CT-I": "Tourist Commercial – Intermediate",
+  "CT-L": "Tourist Commercial – Light",
+  "CO-1": "Commercial – Office One",
+  "CO-2": "Commercial – Office Two",
+  I: "Industrial",
+  "ZU-I1": "Industrial Use Zone One",
+  "RC-E": "Commercial – Recreation (Extensive)",
+  "R-C": "Residential-Commercial (Mixed)",
+  "RC-M": "Residential-Commercial – Mixed",
+  "RC-1": "Residential-Commercial One",
 };
 
 // Acreage ranges that match classifyLotTier() in apps/pipeline/src/adapters/mipr-adapter.ts.
