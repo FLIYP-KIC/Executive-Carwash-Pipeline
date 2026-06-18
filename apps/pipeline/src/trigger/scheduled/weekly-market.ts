@@ -7,6 +7,7 @@ import { matchListingToParcel } from "../callable/match-listing-to-parcel.js";
 import { scrapeAuctionsSource } from "../callable/scrape-auctions-source.js";
 import { matchAuctionToParcel } from "../callable/match-auction-to-parcel.js";
 import { discoverPotMunicipio } from "../callable/discover-pot-municipio.js";
+import { scrapeCrexiApify } from "../callable/scrape-crexi-apify.js";
 
 const LISTING_SOURCES = ["loopnet", "crexi", "red_atlas", "pr_sothebys"] as const;
 const AUCTION_SOURCES = ["crim_subastas", "pridco", "hacienda"] as const;
@@ -24,6 +25,14 @@ export const weeklyMarket = schedules.task({
       await scrapeListingsSource.batchTriggerAndWait(
         LISTING_SOURCES.map((s) => ({ payload: { source: s }, options: { idempotencyKey: `listings-${s}-${day}` } }))
       );
+
+      // Crexi via Apify runs ~monthly (Apify billing is per record; weekly would be wasteful).
+      // Guard: only trigger on the first weekly run of each calendar month.
+      const dayOfMonth = new Date().getUTCDate();
+      if (dayOfMonth <= 7) {
+        await scrapeCrexiApify.triggerAndWait(undefined, { idempotencyKey: `crexi-apify-${day}` });
+      }
+
       await matchListingToParcel.triggerAndWait(undefined, { idempotencyKey: `match-listings-${day}` });
 
       await scrapeAuctionsSource.batchTriggerAndWait(
