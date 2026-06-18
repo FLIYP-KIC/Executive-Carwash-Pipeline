@@ -8,10 +8,14 @@ import { slowRetry } from "../retry-policies";
 export const scrapeCrexiApify = task({
   id: "scrape.crexi-apify",
   retry: slowRetry,
+  maxDuration: 1800, // apify-client .call() blocks for the full Apify actor run (minutes)
   run: async () => {
     const adapter = new CrexiApifyAdapter(runActorItems);
     const rows = await adapter.fetchListings();
     logger.log(`crexi-apify: ${rows.length} listings`);
+    if (rows.length === 0) {
+      logger.warn("crexi-apify: actor returned 0 items — possible actor/selector breakage");
+    }
 
     const now = new Date();
     let upserted = 0;

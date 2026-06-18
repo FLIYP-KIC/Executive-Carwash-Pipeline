@@ -19,11 +19,16 @@ describe("runActorItems", () => {
   });
 
   it("runs the actor and returns dataset items", async () => {
-    callMock.mockResolvedValue({ defaultDatasetId: "ds1" });
+    callMock.mockResolvedValue({ id: "run1", status: "SUCCEEDED", defaultDatasetId: "ds1" });
     listItemsMock.mockResolvedValue({ items: [{ listingId: "a" }, { listingId: "b" }] });
     const items = await runActorItems("skootle/crexi", { maxItems: 2 });
     expect(items).toHaveLength(2);
     expect(callMock).toHaveBeenCalledWith({ maxItems: 2 });
+  });
+
+  it("throws when the actor run does not succeed", async () => {
+    callMock.mockResolvedValue({ id: "run2", status: "FAILED", defaultDatasetId: "ds2" });
+    await expect(runActorItems("x", { maxItems: 1 })).rejects.toThrow("FAILED");
   });
 
   it("throws when APIFY_TOKEN is missing", async () => {
