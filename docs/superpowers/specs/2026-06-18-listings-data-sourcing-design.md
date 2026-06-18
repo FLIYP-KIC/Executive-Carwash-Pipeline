@@ -1,8 +1,21 @@
 # Listings Data Sourcing & Cross-Source Reconciliation — Design Spec
 
 **Date:** 2026-06-18
-**Status:** Approved (brainstorm) — ready for implementation plan
+**Status:** Phase 0 shipped (PR #4, merged to main). Phase 1 (commercial-first) in planning — see the Update note below.
 **Sub-project:** C + D of 4 (real-estate data initiative). Siblings: A = parcel occupancy filter (shipped, PR #3), B = CRIM official data integration. This spec covers **C = listing acquisition** and **D = cross-source reconciliation** together, because they are tightly coupled.
+
+---
+
+## Update (2026-06-18, post-Phase-0 recon)
+
+Phase 0 recon (shipped in PR #4) revised two assumptions. **Where the body below conflicts, this section wins:**
+
+1. **Two acquisition lanes** (not one self-hosted worker):
+   - **Lane A — free (Mac mini + FireCrawl):** server-HTML → **Clasificados**, **Zillow**.
+   - **Lane B — Apify (operator account):** Cloudflare / SPA / login sources → **Crexi, Red Atlas, FB Marketplace.** Recon proved vanilla FireCrawl is Cloudflare-blocked even from a residential IP and can't render Red Atlas's SPA; Apify's maintained actors + proxies handle these, and its no-login FB actor removes the cookie-refresh manual touch.
+2. **Budget:** $0 → **$0 + small Apify usage** (Free plan ≈ $5/mo credits; low PR volume likely fits or costs a few dollars). Operator opted in.
+3. **Commercial focus:** Zillow is residential "LOT" land (no commercial filter) → **supplementary only**. Genuine commercial inventory = **Crexi + Red Atlas** (Lane B). Phase 1 leads **commercial-first: Crexi (Apify) + Clasificados (FireCrawl).**
+4. Both lanes still write raw rows → Supabase → existing match/reconcile/score. Detailed Apify integration design lives in the Phase 1 plan.
 
 ---
 
