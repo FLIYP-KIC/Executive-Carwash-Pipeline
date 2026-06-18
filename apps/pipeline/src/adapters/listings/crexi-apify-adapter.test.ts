@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { crexiApifyToListingRow } from "./crexi-apify-adapter";
+import { describe, it, expect, vi } from "vitest";
+import { crexiApifyToListingRow, CrexiApifyAdapter, CREXI_ACTOR_ID, CREXI_PR_INPUT } from "./crexi-apify-adapter";
 import sample from "./__fixtures__/crexi-apify-sample.json";
 
 describe("crexiApifyToListingRow", () => {
@@ -45,4 +45,15 @@ it("maps every item in the captured fixture without throwing", () => {
     expect(typeof row.sourceId).toBe("string");
     expect(row.sourceId.length).toBeGreaterThan(0);
   }
+});
+
+it("CrexiApifyAdapter.fetchListings maps actor output", async () => {
+  const runActorItems = vi.fn().mockResolvedValue([
+    { listingId: "1", url: "https://crexi.com/p/1", askingPriceUsd: 100000, lotSizeAcres: 1 },
+  ]);
+  const adapter = new CrexiApifyAdapter(runActorItems);
+  const rows = await adapter.fetchListings();
+  expect(runActorItems).toHaveBeenCalledWith(CREXI_ACTOR_ID, CREXI_PR_INPUT);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].source).toBe("crexi");
 });
