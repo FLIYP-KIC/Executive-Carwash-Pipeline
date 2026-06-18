@@ -1,6 +1,6 @@
 // apps/scraper/src/recon/classify.test.ts
 import { describe, it, expect } from "vitest";
-import { classifyRenderType } from "./classify";
+import { classifyRenderType, bestSelector } from "./classify";
 
 const SELECTORS = [".card", "[data-id]"];
 
@@ -35,5 +35,16 @@ describe("classifyRenderType", () => {
     const r = classifyRenderType({ rawHtml: raw, renderedHtml: raw, cardSelectors: SELECTORS });
     expect(r.matchedSelector).toBe("[data-id]");
     expect(r.rawCardCount).toBe(3);
+  });
+});
+
+describe("bestSelector", () => {
+  it("returns { count: 0, selector: null } for empty HTML", () => {
+    expect(bestSelector("", [".card"])).toEqual({ count: 0, selector: null });
+  });
+
+  it("skips malformed/unsupported selectors without throwing", () => {
+    // node-html-parser may not support every CSS feature; malformed selectors should be skipped silently
+    expect(() => bestSelector("<div class='card'></div>", [":is(>>>invalid", ".card"])).not.toThrow();
   });
 });

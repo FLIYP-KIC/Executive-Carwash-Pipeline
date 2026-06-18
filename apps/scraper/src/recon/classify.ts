@@ -16,7 +16,7 @@ export interface ClassifyResult {
   matchedSelector: string | null;
 }
 
-function bestSelector(html: string, selectors: string[]): { count: number; selector: string | null } {
+export function bestSelector(html: string, selectors: string[]): { count: number; selector: string | null } {
   if (!html) return { count: 0, selector: null };
   const root = parse(html);
   let best: { count: number; selector: string | null } = { count: 0, selector: null };

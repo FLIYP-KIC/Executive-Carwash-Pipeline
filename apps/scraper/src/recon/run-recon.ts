@@ -3,7 +3,8 @@ import "dotenv/config";
 import { writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RECON_SOURCES } from "./sources";
+import { z } from "zod";
+import { validateSources } from "./sources";
 import { classifyRenderType } from "./classify";
 import { renderMethodCard } from "./method-card";
 
@@ -12,14 +13,22 @@ const FIRECRAWL = process.env.FIRECRAWL_BASE_URL ?? "http://localhost:3002";
 const RECON_DIR = path.resolve(__dirname, "../../recon");
 const FIXTURES_DIR = path.resolve(__dirname, "../../fixtures");
 
+// TODO: Pinned Chrome version should be rotated/parameterised over time to avoid bot-detection fingerprinting.
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
+const FirecrawlResponseSchema = z.object({ data: z.object({ html: z.string() }).optional() });
+
 async function rawFetch(url: string): Promise<string> {
   try {
-    const res = await fetch(url, { headers: { "user-agent": UA } });
-    return res.ok ? await res.text() : "";
-  } catch {
+    const res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) {
+      console.error(`rawFetch ${url} -> HTTP ${res.status}`);
+      return "";
+    }
+    return await res.text();
+  } catch (err) {
+    console.error(`rawFetch failed for ${url}:`, err instanceof Error ? err.message : err);
     return "";
   }
 }
@@ -30,20 +39,27 @@ async function firecrawlRender(url: string): Promise<string> {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url, formats: ["html"], onlyMainContent: false, waitFor: 4000, timeout: 30000 }),
+      signal: AbortSignal.timeout(35_000),
     });
     if (!res.ok) return "";
-    const json = (await res.json()) as { data?: { html?: string } };
-    return json.data?.html ?? "";
-  } catch {
+    const parsed = FirecrawlResponseSchema.safeParse(await res.json());
+    if (!parsed.success) {
+      console.error(`firecrawlRender unexpected response for ${url}`);
+      return "";
+    }
+    return parsed.data.data?.html ?? "";
+  } catch (err) {
+    console.error(`firecrawlRender failed for ${url}:`, err instanceof Error ? err.message : err);
     return "";
   }
 }
 
 async function main(): Promise<void> {
+  const sources = validateSources();
   await mkdir(RECON_DIR, { recursive: true });
   await mkdir(FIXTURES_DIR, { recursive: true });
 
-  for (const src of RECON_SOURCES) {
+  for (const src of sources) {
     console.error(`recon: ${src.key} …`);
     const [rawHtml, renderedHtml] = await Promise.all([rawFetch(src.searchUrl), firecrawlRender(src.searchUrl)]);
     const classify = classifyRenderType({ rawHtml, renderedHtml, cardSelectors: src.cardSelectors });

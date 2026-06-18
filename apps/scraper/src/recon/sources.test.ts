@@ -24,4 +24,10 @@ describe("recon source registry", () => {
       ReconSourceSchema.parse({ key: "x", label: "X", searchUrl: "https://x.com", cardSelectors: [], wave: 1 })
     ).toThrow();
   });
+
+  it("rejects a key with path-traversal or non-alphanumeric characters", () => {
+    expect(() =>
+      ReconSourceSchema.parse({ key: "../bad", label: "Bad", searchUrl: "https://x.com", cardSelectors: [".card"], wave: 1 })
+    ).toThrow();
+  });
 });

@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 export const ReconSourceSchema = z.object({
-  key: z.string().min(1), // MUST match the `listings.source` value used by later adapters
+  key: z.string().min(1).regex(/^[a-z0-9_]+$/, "key must be lowercase alphanumeric/underscore"), // MUST match the `listings.source` value used by later adapters
   label: z.string().min(1),
   searchUrl: z.string().url(),
   // Best-guess selectors to PROBE during recon — NOT final. Recon confirms/replaces them.
