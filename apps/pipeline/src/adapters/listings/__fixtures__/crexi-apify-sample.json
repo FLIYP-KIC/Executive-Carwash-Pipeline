@@ -1,0 +1,38 @@
+[
+  {
+    "listingId": "12345",
+    "url": "https://www.crexi.com/properties/12345",
+    "title": "Commercial Lot, Bayamón",
+    "address": "Carr 2, Bayamón, PR 00961",
+    "askingPriceUsd": 450000,
+    "lotSizeAcres": 1.5,
+    "propertyType": "Land",
+    "listingStatus": "Active",
+    "brokerName": "Jane Broker",
+    "brokerPhone": "787-555-0100"
+  },
+  {
+    "listingId": "67890",
+    "url": "https://www.crexi.com/properties/67890",
+    "title": "Industrial Building, Caguas",
+    "address": "Carr 1, Caguas, PR 00725",
+    "askingPriceUsd": 1200000,
+    "buildingSqft": 8500,
+    "propertyType": "Industrial",
+    "listingStatus": "Active",
+    "brokerName": "Carlos Rivera",
+    "brokerPhone": "787-555-0200"
+  },
+  {
+    "listingId": "11111",
+    "url": "https://www.crexi.com/properties/11111",
+    "title": "Retail Space, San Juan",
+    "address": "Ave Ponce de Leon, San Juan, PR 00907",
+    "askingPriceUsd": null,
+    "lotSizeAcres": 0.75,
+    "propertyType": "Retail",
+    "listingStatus": "Under Contract",
+    "brokerName": null,
+    "brokerPhone": null
+  }
+]
