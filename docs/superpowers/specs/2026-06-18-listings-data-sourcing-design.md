@@ -28,7 +28,7 @@ Stand up a **$0, (near-)fully-automated, residential-IP** acquisition layer that
 1. **Two-plane architecture.** Scraping runs **only** on the Mac mini (residential IP = the free anti-block lever). Trigger.dev cloud does **no scraping** — only matching, reconciliation, scoring. **Supabase is the decoupling buffer**; the worker is **outbound-only** (no inbound connections, no port-forwarding, nothing exposed on the home network).
 2. **Recon before adapters.** A **Phase 0 reconnaissance spike** classifies each source from the residential IP and captures real selectors / API shapes — replacing the guesswork that sank Phase 1D.
 3. **Three acquisition strategies** (each source tagged with one): **S1 server-HTML**, **S2 SPA-XHR/API intercept**, **S3 authenticated session**.
-4. **Easiest-first rollout.** Wave 1 = Clasificados + broker sites (S1); Wave 2 = Crexi + Red Atlas (S2); Wave 3 = Zillow (S2); Wave 4 = FB Marketplace (S3).
+4. **Easiest-first rollout** (wave assignments updated after Phase 0 recon). Wave 1 = **Zillow** + Clasificados (S1, recon-confirmed server-HTML) + broker sites (recon'd in Phase 1); Wave 2 = Crexi + Red Atlas (S2 + stealth); Wave 4 = FB Marketplace (S3).
 5. **Richer reconciliation in v1** (not just dedup): source **trust weights**, field-level **conflict resolution**, and a per-group **confidence score**.
 6. **Deal economics display-only in v1.** Asking-vs-assessed and days-on-market render as badges + a sort key; they enter the weighted `compositeScore` only later, via a `@cw/config` flip, once real data is observed.
 7. **Graceful degradation.** Per-source isolation; the pipeline stays valid with partial / zero sources (same principle as the occupancy filter).
@@ -162,16 +162,16 @@ Add a nullable `group_id` (FK → `listing_groups.id`). All other raw fields alr
 
 ## Source matrix & rollout waves
 
-| Source | Known state | Strategy | Difficulty | Wave |
+| Source | Known state (★ = Phase 0 recon-verified, 2026-06-18) | Strategy | Difficulty | Wave |
 |---|---|---|---|---|
-| Broker sites (PR) | Mostly WordPress / server-HTML | S1 | Low (per site) | 1 |
-| Clasificados Online | PR's dominant classifieds; likely server-HTML | S1 | Low–Med | 1 |
-| Crexi | Angular SPA; `api.crexi.com` JSON (Cloudflare 403 from datacenter) | S2 | Med–High | 2 |
-| Red Atlas | Empty-body SPA; real API behind paywall/partner | S2 (+ parallel free/trial API ask) | Med–High | 2 |
-| Zillow | Thin PR coverage; PerimeterX anti-bot; hidden GraphQL | S2 | High | 3 |
-| FB Marketplace | Login-gated; heavy anti-automation; ban risk | S3 | Highest | 4 |
+| Zillow | ★ server-HTML, ~1190 PR land listings, reachable from residential (data embedded in page) | S1 | Low–Med | **1** |
+| Clasificados Online | ★ reachable server-HTML ("Venta" content); need the results URL (probe hit the search form) | S1 | Low–Med | 1 |
+| Broker sites (PR) | Mostly WordPress / server-HTML; sites chosen + recon'd in Phase 1 | S1 | Low (per site) | 1 |
+| Crexi | ★ Cloudflare 403 even from residential — vanilla FireCrawl blocked, needs playwright-stealth; `api.crexi.com` JSON | S2 | Med–High | 2 |
+| Red Atlas | ★ JS redirect → empty React `#root` SPA; needs stealth + XHR capture; real API behind paywall/partner | S2 (+ parallel free/trial API ask) | Med–High | 2 |
+| FB Marketplace | ★ login wall (HTTP 400 anon); dedicated account available | S3 | Highest | 4 |
 
-The specific Wave-1 broker sites — a starter set of the highest-volume PR commercial brokerages — are selected during Phase 0 recon. Source-pluggable: a new source = recon → tag S1/S2/S3 → drop in a module. Public-records adapters (CRIM/Hacienda/PRIDCO) already exist as a complementary $0 distressed/auction track.
+**Phase 0 recon is complete** — see [RECON-FINDINGS.md](../../../apps/scraper/recon/RECON-FINDINGS.md). Biggest shift: **Zillow promoted to Wave 1** (high-volume server-HTML). Also: **vanilla FireCrawl is Cloudflare-blocked even from a residential IP**, so Crexi/Red Atlas need `playwright-stealth`, not FireCrawl (FireCrawl stays fine for plain server-HTML). Wave-1 broker sites are **deferred** — chosen + recon'd at the start of Phase 1. Source-pluggable: a new source = recon → tag S1/S2/S3 → drop in a module. Public-records adapters (CRIM/Hacienda/PRIDCO) already exist as a complementary $0 distressed/auction track.
 
 ---
 
@@ -194,11 +194,11 @@ The specific Wave-1 broker sites — a starter set of the highest-volume PR comm
 
 ## Phasing (each independently shippable)
 
-- **Phase 0** — recon spike: classify all 6 sources, commit method cards + fixtures.
-- **Phase 1** — `apps/scraper` scaffold (scheduler, stealth harness, `scrape_runs`, Supabase sink) + **Wave 1** (Clasificados + 2–3 brokers, S1). *First real data.*
+- **Phase 0** — ✅ **complete (2026-06-18, PR #4):** recon harness + 5 sources classified + fixtures + RECON-FINDINGS.md.
+- **Phase 1** — `apps/scraper` runtime (scheduler, stealth harness, `scrape_runs`, Supabase sink) + **Wave 1** (**Zillow** + Clasificados, S1; choose + recon 2–3 broker sites here). *First real data.*
 - **Phase 2** — `reconcile.listing-groups` + `listing_groups`/`listing_conflicts` + config + dashboard surfacing + make `availabilityScore` real. *Good/bad judgment lights up.*
-- **Phase 3** — **Wave 2** (Crexi + Red Atlas, S2) + parallel Red Atlas free/trial API ask.
-- **Phase 4** — **Wave 3** Zillow (S2) + **Wave 4** FB Marketplace (S3, dedicated account).
+- **Phase 3** — **Wave 2** (Crexi + Red Atlas, S2 + playwright-stealth) + parallel Red Atlas free/trial API ask.
+- **Phase 4** — **Wave 4** FB Marketplace (S3, dedicated account).
 - **Later** — config flip to weight deal economics into `compositeScore`.
 
 ## Open items / dependencies
