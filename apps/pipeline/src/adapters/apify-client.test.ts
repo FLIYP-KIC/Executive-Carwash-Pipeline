@@ -23,7 +23,7 @@ describe("runActorItems", () => {
     listItemsMock.mockResolvedValue({ items: [{ listingId: "a" }, { listingId: "b" }] });
     const items = await runActorItems("skootle/crexi", { maxItems: 2 });
     expect(items).toHaveLength(2);
-    expect(callMock).toHaveBeenCalledWith({ maxItems: 2 });
+    expect(callMock).toHaveBeenCalledWith({ maxItems: 2 }, undefined);
   });
 
   it("throws when the actor run does not succeed", async () => {

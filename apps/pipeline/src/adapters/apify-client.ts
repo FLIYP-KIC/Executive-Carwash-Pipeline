@@ -7,13 +7,14 @@ import { ApifyClient, type ActorRun } from "apify-client";
  */
 export async function runActorItems(
   actorId: string,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  options?: { timeout?: number; memory?: number }
 ): Promise<unknown[]> {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new Error("APIFY_TOKEN is not configured");
 
   const client = new ApifyClient({ token });
-  const run: ActorRun = await client.actor(actorId).call(input);
+  const run: ActorRun = await client.actor(actorId).call(input, options);
   if (run.status !== "SUCCEEDED") {
     throw new Error(`Apify actor ${actorId} run ${run.id} ended with status ${run.status}`);
   }

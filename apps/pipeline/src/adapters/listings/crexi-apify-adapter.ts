@@ -6,14 +6,14 @@ const SQFT_TO_M2 = 0.092903;
 
 /** Crexi item shape we rely on (subset of the actor's 50+ fields). */
 export interface CrexiApifyItem {
-  listingId?: string | number;
-  url?: string;
+  sourceId?: string | number;
+  listingUrl?: string;
   title?: string;
   address?: string;
   askingPriceUsd?: number | null;
   lotSizeAcres?: number | null;
-  buildingSqft?: number | null;
-  propertyType?: string | null;
+  squareFootageNum?: number | null;
+  assetClass?: string | null;
   listingStatus?: string | null;
   brokerName?: string | null;
   brokerPhone?: string | null;
@@ -23,8 +23,8 @@ function toAreaM2(item: CrexiApifyItem): number | null {
   if (typeof item.lotSizeAcres === "number" && item.lotSizeAcres > 0) {
     return item.lotSizeAcres * ACRE_TO_M2;
   }
-  if (typeof item.buildingSqft === "number" && item.buildingSqft > 0) {
-    return item.buildingSqft * SQFT_TO_M2;
+  if (typeof item.squareFootageNum === "number" && item.squareFootageNum > 0) {
+    return item.squareFootageNum * SQFT_TO_M2;
   }
   return null;
 }
@@ -42,8 +42,8 @@ export function crexiApifyToListingRow(item: CrexiApifyItem): ListingRow {
   const price = typeof item.askingPriceUsd === "number" ? item.askingPriceUsd : null;
   return {
     source: "crexi",
-    sourceId: String(item.listingId ?? item.url ?? ""),
-    sourceUrl: item.url ?? "",
+    sourceId: String(item.sourceId ?? item.listingUrl ?? ""),
+    sourceUrl: item.listingUrl ?? "",
     askingPrice: price,
     listingTitle: item.title?.trim() ?? null,
     listingAddress: item.address?.trim() ?? null,
@@ -57,20 +57,29 @@ export function crexiApifyToListingRow(item: CrexiApifyItem): ListingRow {
 
 export const CREXI_ACTOR_ID = "skootle/crexi-commercial-real-estate-scraper";
 
-// PR commercial-land search. maxItems caps cost (see plan cost knob).
+// PR commercial search. The actor is slow (~2 listings/min through Cloudflare) and PR
+// inventory is small, so cap maxItems low; cost is per record (~$0.04 each on free tier).
 export const CREXI_PR_INPUT: Record<string, unknown> = {
-  searchKeywords: ["puerto rico land", "puerto rico commercial"],
-  maxItems: 200,
-  maxSearchPages: 5,
+  searchKeywords: ["Puerto Rico"],
+  maxItems: 30,
+  maxSearchPages: 3,
 };
 
-type RunActorItems = (actorId: string, input: Record<string, unknown>) => Promise<unknown[]>;
+// Slow actor: give the run a generous timeout (seconds) under scrape.crexi-apify's
+// maxDuration (1800s). ~30 items × ~30s ≈ 15 min < 1500s.
+export const CREXI_RUN_OPTIONS = { timeout: 1500, memory: 4096 };
+
+type RunActorItems = (
+  actorId: string,
+  input: Record<string, unknown>,
+  options?: { timeout?: number; memory?: number }
+) => Promise<unknown[]>;
 
 export class CrexiApifyAdapter {
   constructor(private readonly runActorItems: RunActorItems) {}
 
   async fetchListings(): Promise<ListingRow[]> {
-    const items = await this.runActorItems(CREXI_ACTOR_ID, CREXI_PR_INPUT);
+    const items = await this.runActorItems(CREXI_ACTOR_ID, CREXI_PR_INPUT, CREXI_RUN_OPTIONS);
     return items.map((it) => crexiApifyToListingRow(it as CrexiApifyItem));
   }
 }

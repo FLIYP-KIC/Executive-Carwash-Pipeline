@@ -1,17 +1,17 @@
 import { describe, it, expect, vi } from "vitest";
-import { crexiApifyToListingRow, CrexiApifyAdapter, CREXI_ACTOR_ID, CREXI_PR_INPUT } from "./crexi-apify-adapter";
+import { crexiApifyToListingRow, CrexiApifyAdapter, CREXI_ACTOR_ID, CREXI_PR_INPUT, CREXI_RUN_OPTIONS } from "./crexi-apify-adapter";
 import sample from "./__fixtures__/crexi-apify-sample.json";
 
 describe("crexiApifyToListingRow", () => {
   it("maps a land listing (acres -> m2, price)", () => {
     const row = crexiApifyToListingRow({
-      listingId: "12345",
-      url: "https://www.crexi.com/properties/12345",
+      sourceId: "12345",
+      listingUrl: "https://www.crexi.com/properties/12345",
       title: "Commercial Lot, Bayamón",
       address: "Carr 2, Bayamón, PR 00961",
       askingPriceUsd: 450000,
       lotSizeAcres: 1.5,
-      propertyType: "Land",
+      assetClass: "Land",
       listingStatus: "Active",
       brokerName: "Jane Broker",
       brokerPhone: "787-555-0100",
@@ -25,11 +25,11 @@ describe("crexiApifyToListingRow", () => {
     expect(row.listingStatus).toBe("active");
   });
 
-  it("falls back to buildingSqft when no lot acreage, and tolerates missing fields", () => {
+  it("falls back to building square footage when no lot acreage, and tolerates missing fields", () => {
     const row = crexiApifyToListingRow({
-      listingId: "67890",
-      url: "https://www.crexi.com/properties/67890",
-      buildingSqft: 2000,
+      sourceId: "67890",
+      listingUrl: "https://www.crexi.com/properties/67890",
+      squareFootageNum: 2000,
     });
     expect(Math.round(row.areaM2Listed!)).toBe(186); // 2000 * 0.092903
     expect(row.askingPrice).toBeNull();
@@ -49,11 +49,11 @@ it("maps every item in the captured fixture without throwing", () => {
 
 it("CrexiApifyAdapter.fetchListings maps actor output", async () => {
   const runActorItems = vi.fn().mockResolvedValue([
-    { listingId: "1", url: "https://crexi.com/p/1", askingPriceUsd: 100000, lotSizeAcres: 1 },
+    { sourceId: "1", listingUrl: "https://crexi.com/p/1", askingPriceUsd: 100000, lotSizeAcres: 1 },
   ]);
   const adapter = new CrexiApifyAdapter(runActorItems);
   const rows = await adapter.fetchListings();
-  expect(runActorItems).toHaveBeenCalledWith(CREXI_ACTOR_ID, CREXI_PR_INPUT);
+  expect(runActorItems).toHaveBeenCalledWith(CREXI_ACTOR_ID, CREXI_PR_INPUT, CREXI_RUN_OPTIONS);
   expect(rows).toHaveLength(1);
   expect(rows[0].source).toBe("crexi");
 });
