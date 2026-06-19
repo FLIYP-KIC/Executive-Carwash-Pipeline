@@ -63,6 +63,10 @@ export const CREXI_PR_INPUT: Record<string, unknown> = {
   searchKeywords: ["Puerto Rico"],
   maxItems: 30,
   maxSearchPages: 3,
+  // Crexi is Cloudflare-heavy; the datacenter proxy gets blocked intermittently
+  // (saw 0 results on one run, 7-8 on another). Residential proxy is ~pennies/run
+  // for these text pages and much more reliable.
+  proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: ["RESIDENTIAL"] },
 };
 
 // Slow actor: give the run a generous timeout (seconds) under scrape.crexi-apify's
