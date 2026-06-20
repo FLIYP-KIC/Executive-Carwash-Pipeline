@@ -17,6 +17,7 @@
     "@cw/types": "workspace:*",
     "@mendable/firecrawl-js": "1.4.3",
     "@trigger.dev/sdk": "4.4.6",
+    "apify-client": "^2.23.4",
     "drizzle-orm": "0.36.0",
     "node-html-parser": "6.1.13",
     "postgres": "3.4.5",
