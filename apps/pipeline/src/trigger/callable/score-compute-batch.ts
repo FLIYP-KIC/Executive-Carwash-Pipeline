@@ -54,6 +54,12 @@ async function rows<T>(query: Promise<unknown>): Promise<T[]> {
 export const scoreComputeBatch = task({
   id: "score.compute-batch",
   retry: standardRetry,
+  // Scoring does ~6 sequential DB round-trips per parcel (5 spatial queries +
+  // insert), so large municipios (San Juan ~650, Bayamón ~512) exceed the
+  // global 600s maxDuration. Raised here until scoring is refactored to a
+  // set-based query. TODO(perf): collapse the per-parcel spatial loop into
+  // batched/set-based SQL — see STATUS §11.
+  maxDuration: 1800,
   run: async (rawPayload: unknown) => {
     const payload = parsePayload(ComputeBatchPayload, rawPayload, "score.compute-batch");
     const version = scoringWeights.scoring_version;
