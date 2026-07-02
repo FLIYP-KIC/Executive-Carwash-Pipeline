@@ -1,7 +1,7 @@
 # Listings Phase 1B — Clasificados Commercial-for-Sale (Lane A) Design
 
 **Date:** 2026-07-01
-**Status:** Approved (brainstorm)
+**Status:** Approved (brainstorm); revised after deeper spike (price is detail-only)
 **Parent spec:** [`2026-06-18-listings-data-sourcing-design.md`](./2026-06-18-listings-data-sourcing-design.md) (sub-project C = acquisition, D = reconciliation)
 **Recon:** [`apps/scraper/recon/RECON-FINDINGS.md`](../../../apps/scraper/recon/RECON-FINDINGS.md)
 **Precedent:** Phase 1A Crexi/Apify (Lane B) — merged PR #5, commit `7c762b4`.
@@ -16,9 +16,8 @@ locally-listed / owner / small-broker Puerto Rico commercial inventory.
 ## Spike findings (2026-07-01) — supersedes earlier assumptions
 
 The Phase 1A plan's forward-looking "Phase 1B" note assumed Clasificados would need
-the **Mac-mini FireCrawl worker (Lane A)** plus standing up a new `@cw/scraper`
-runtime, and that Phase 0 recon "hit the search form." A fresh live spike corrects
-both:
+the **Mac-mini FireCrawl worker (Lane A)** plus a new `@cw/scraper` runtime, and
+that Phase 0 recon "hit the search form." A fresh live spike corrects all of that:
 
 1. **The Phase 0 recon URL (`UDRealEstateNNSearch.asp`) is stale — it 404s.** The
    57 KB fixture recon captured was Clasificados' IIS custom-error ("sorry") page,
@@ -26,117 +25,139 @@ both:
 2. **Clasificados is plain server-rendered HTML with no bot defenses.** A bare
    `curl` (browser UA) returns full listing HTML — **HTTP 200, no Cloudflare, no
    JS/SPA, no login**. FireCrawl / a headless browser / a residential IP are **not
-   required** for this source. (Contrast: Crexi is a Cloudflare-protected SPA,
-   which is why it went Lane B / Apify.)
+   required**. (Contrast: Crexi is a Cloudflare-protected SPA → Lane B / Apify.)
 3. **The page is `windows-1252` encoded.** Bytes must be decoded windows-1252 →
-   UTF-8 before parsing, or accented text is mojibake. (This encoding is also what
-   made the original recon's `grep` silently treat the file as binary and report
-   "0 matches.")
+   UTF-8 before parsing, or accented text is mojibake. (This encoding also made the
+   original recon's `grep` silently treat the file as binary → "0 matches".)
+4. **Price is NOT on the results list — only on the detail page.** The paginated
+   results page shows, per listing, an image link + a title anchor
+   (`a.Ver12nounder`) whose text bundles title + barrio + municipality (and
+   sometimes a marketing "$339K" inside the free text). The **structured**
+   `askingPrice` (`Precio $325,000`) appears only on
+   `UDRealEstateComDetail.asp?ID=`. Since "priced right" is the point of the
+   initiative, v1 must fetch detail pages for price — it cannot be list-only.
 
-**Consequence:** Phase 1B does **not** need the Mac-mini worker or a new runtime.
-It runs as a plain-`fetch` Trigger.dev **cloud** task, identical in shape to every
-other pipeline task. This is simpler, uniform, and removes an infra dependency.
+**Consequences:**
+- Phase 1B runs as a plain-`fetch` Trigger.dev **cloud** task (no Mac-mini worker,
+  no new runtime). Simpler, uniform, one fewer infra dependency.
+- The scrape is **two-step**: (a) enumerate listing ids from results pages, then
+  (b) fetch detail pages for price + fields. Detail fetching is **bounded** — skip
+  ids already stored, cap fetches per run — to stay polite and within run limits.
 
 ### Verified endpoints & selectors
 
 | Concern | Value |
 | --- | --- |
-| Commercial for-sale results | `GET /UDREComListing.asp?RESPueblos=&Category=&LowPrice=&HighPrice=&IncPrecio=&Submit2=Buscar&Area=&offset=<N>` |
+| Commercial for-sale results (paginated) | `GET /UDREComListing.asp?RESPueblos=&Category=&LowPrice=&HighPrice=&IncPrecio=&Submit2=Buscar&Area=&offset=<N>` |
 | Pagination | `offset` in steps of **30**; footer text `"<shown> de <total>"` (e.g. `30 de 1110`) → **~1,110 listings**, ~37 pages |
-| Detail page (per listing) | `/UDRealEstateComDetail.asp?ID=<numeric>` |
-| Card container | `div.dv-classified-container` |
-| Listing id | numeric, parsed from the card's detail-link href `?ID=<n>` (not a DOM attribute) |
-| Card link | `a.a-photo-link[href="/UDRealEstateComDetail.asp?ID=…"]` |
-| Card title / barrio | `span.Tahoma12nounder` |
-| Card municipality | `span.Tahoma9nounder` (e.g. `", Salinas"`) |
-| Card price | `$` money string within the card (e.g. `$325,000`) |
-| Detail-only fields | broker name + phone, category (`Comercial - Business`), description, images |
+| Results: per-listing title anchor | `a.Ver12nounder` — `href="/UDRealEstateComDetail.asp?ID=<n>"`, text = `"<title>, …, <Municipality>"` |
+| Detail page | `/UDRealEstateComDetail.asp?ID=<numeric>` |
+| Detail: price | `span.arial16Black > strong` → e.g. `$325,000` (often followed by `OMO`) |
+| Detail: location/municipality | trailing segment of the page title / summary line (e.g. `… San Juan - Hato Rey Puerto Rico`) |
+| Detail: category | e.g. `Comercial - Business` |
+| Detail: broker + phone | broker name block + `(787) NNN-NNNN` |
 | Host base | `https://www.clasificadosonline.com` |
 
 ## Scope
 
-**In scope:** Clasificados **commercial for-sale** (`ComercialVenta` /
-`UDREComListing.asp`), end-to-end: adapter → cloud task → wire into existing weekly
-schedule → existing parcel matching.
+**In scope:** Clasificados **commercial for-sale** end-to-end — enumerate
+(`UDREComListing.asp`) + **bounded** detail enrichment (`UDRealEstateComDetail.asp`)
+for price/fields → cloud task → wire into existing weekly schedule → existing parcel
+matching.
 
 **Out of scope (YAGNI / deferred):**
 - Residential and land/`Terreno` categories (`RealEstate.asp` /
   `UDRealEstateDetail.asp`) — separate follow-on.
-- Per-listing **detail-page enrichment** (fetching all ~1,110 `…ComDetail.asp`
-  pages for broker/phone/exact-street/area). v1 takes only what the **result card**
-  exposes. Detail enrichment is a later, bounded step.
-- Historical backfill beyond the currently-listed inventory.
+- **Re-checking price / delisting detection** for listings already stored (v1 skips
+  known ids; it does not refresh their price or `lastSeenAt`).
+- Full same-day backfill of all ~1,110: the per-run cap spreads the initial backfill
+  over several weekly runs (or an operator can raise the cap via the verify script).
 
 ## Architecture
 
 Mirror the proven Phase 1A adapter + callable-task pattern; run in Trigger.dev
-cloud. No new schedule (stays within the free-tier **10-schedule** cap — currently
-8/10; this adds 0).
+cloud. **No new schedule** (free-tier cap is 10; currently 8/10; this adds 0 — the
+new task is *callable*, wired into the existing `cron.weekly-market`).
 
 ### Components
 
 **New**
 
 1. `apps/pipeline/src/adapters/listings/html-fetcher.ts`
-   - `type HtmlFetcher = (url: string) => Promise<string>` — returns decoded
-     UTF-8 HTML.
+   - `type HtmlFetcher = (url: string) => Promise<string>` — returns decoded UTF-8
+     HTML.
    - `plainFetchHtml`: `fetch` with a desktop browser `User-Agent` +
      `Accept-Language`, follows redirects, reads the body as bytes, decodes
      **windows-1252** via `TextDecoder("windows-1252")`.
-   - `fetchWithFallback(url, { firecrawl? })`: calls `plainFetchHtml`; if the
-     response is a **block signal** (non-200 such as 403, a challenge marker, or a
-     suspiciously empty body) **and** a FireCrawl base URL is configured, retries
-     once through `FireCrawlClient` (routes via the residential Mac-mini tunnel).
-     Injectable so tests never hit the network.
+   - `fetchWithFallback(url, { firecrawl? })`: calls `plainFetchHtml`; if the result
+     is a **block signal** (non-200 like 403, a challenge marker, or a suspiciously
+     empty body) **and** a FireCrawl base URL is configured, retries once through
+     `FireCrawlClient` (residential Mac-mini tunnel). Injectable so tests never hit
+     the network.
 
-2. `apps/pipeline/src/adapters/listings/clasificados-adapter.ts`
-   - `class ClasificadosAdapter` with `fetchListings(): Promise<ListingRow[]>`,
-     constructed with an injected `HtmlFetcher` (default = `fetchWithFallback`).
-   - Fetches page 0, parses the `"<n> de <total>"` footer to learn `total`, then
-     paginates `offset = 0, 30, 60, …` until `offset >= total` **or** a
-     `MAX_PAGES` safety cap, **or** a page yields no new ids.
-   - Per page: `extractListings(html, CLASIFICADOS_SELECTORS)` (shared
-     `card-extractor`). Composes `listingAddress = "<title/barrio>, <municipality>,
-     Puerto Rico"` so the existing matcher can geocode it. `source: "clasificados"`,
-     `listingStatus: "active"`.
-   - De-dupes by `sourceId` across pages. Polite ~1 s delay between page fetches.
+2. `apps/pipeline/src/adapters/listings/clasificados-adapter.ts` — a self-contained
+   parser (uses `node-html-parser` directly + the existing `parsePrice` /
+   `parseAreaM2` helpers; the table layout does not fit the generic
+   `card-extractor`, so that module is left untouched).
+   - **Pure parse helpers (unit-tested without network):**
+     - `parseTotal(html): number | null` — reads `"<n> de <total>"`.
+     - `parseResultsPage(html): { id: string; url: string; title: string }[]` —
+       one entry per `a.Ver12nounder` (id from href, de-duped within page).
+     - `parseDetail(html, id): ListingRow` — price (`span.arial16Black strong`),
+       municipality/location, category, broker, area; composes
+       `listingAddress = "<location>, Puerto Rico"` for geocoding; `source:
+       "clasificados"`, `listingStatus: "active"`, `raw` = parsed subset + detail
+       html snippet.
+   - **`ClasificadosAdapter`** constructed with an injected `HtmlFetcher`
+     (default `fetchWithFallback`), method
+     `fetchListings(opts: { knownIds: Set<string>; maxDetailFetches: number; maxPages: number }): Promise<ListingRow[]>`:
+     1. Enumerate results pages `offset = 0, 30, …` until `offset >= total` or
+        `maxPages` or an empty page; collect unique `{id, url, title}` in order.
+     2. Drop ids in `knownIds`; take the first `maxDetailFetches` remaining.
+     3. For each, fetch its detail page → `parseDetail` → `ListingRow`.
+     4. Return the enriched rows. Polite ~1 s delay between fetches.
 
 3. `apps/pipeline/src/trigger/callable/scrape-clasificados.ts`
-   - Task `id: "scrape.clasificados"`, `retry: slowRetry`, bounded `maxDuration`.
+   - Task `id: "scrape.clasificados"`, `retry: slowRetry`, `maxDuration: 600`.
      Self-contained callable like `scrape.crexi-apify` (no special queue); crawl
      politeness comes from the adapter's inter-page delay.
-   - Instantiates `ClasificadosAdapter`, upserts each `ListingRow` into `listings`
-     with `onConflictDoUpdate` on `(source, sourceId)` updating `lastSeenAt` — the
-     exact upsert block used by `scrape.listings-source` / `scrape.crexi-apify`.
+   - Loads existing ids: `SELECT source_id FROM listings WHERE source='clasificados'`
+     → `knownIds`. Calls `adapter.fetchListings({ knownIds, maxDetailFetches:
+     CLASIFICADOS_MAX_DETAIL_PER_RUN, maxPages: CLASIFICADOS_MAX_PAGES })`.
+   - Upserts each `ListingRow` into `listings` with `onConflictDoUpdate` on
+     `(source, sourceId)` updating `lastSeenAt` — the exact block used by
+     `scrape.listings-source` / `scrape.crexi-apify`.
 
 4. `apps/pipeline/scripts/verify-clasificados.ts`
-   - Operator-assisted live E2E sanity check (mirror `scripts/verify-crexi.ts`):
-     run the real fetch, print counts + a few sample rows, confirm inserts.
+   - Operator-assisted live E2E (mirror `scripts/verify-crexi.ts`): dotenv → dynamic
+     imports → run the real adapter with a small `maxDetailFetches`, upsert into the
+     production `listings`, print counts + sample rows. Confirms **cloud
+     reachability** and the full code path before the schedule relies on it.
 
 5. `apps/pipeline/src/adapters/listings/__fixtures__/clasificados/`
-   - Real captured HTML: a results page (`udrecomlisting-offset0.html`) and one
-     detail page, used by the adapter unit tests.
+   - Real captured HTML: `udrecomlisting-offset0.html` (a results page) and
+     `comdetail.html` (one detail page), used by the adapter unit tests.
 
 **Modified**
 
-- `apps/pipeline/src/adapters/listings/card-extractor.ts` — add optional
-  `idFromHref?: RegExp` to `CardSelectors`; when present, `sourceId` is captured
-  from the link href instead of a card attribute. Backward-compatible (existing
-  attribute path unchanged).
 - `apps/pipeline/src/trigger/scheduled/weekly-market.ts` — add a
   `scrapeClasificados.triggerAndWait(...)` call (idempotency key `clasificados-<day>`)
-  in the weekly run. It's **free** (no per-record cost), so it runs **weekly** with
-  no monthly guard (unlike Crexi). Placed alongside the listings batch, before
-  `matchListingToParcel` so new rows are matched in the same run.
+  in the weekly run, before `matchListingToParcel` so new rows are matched the same
+  run. **Free** (no per-record cost) → runs **weekly**, no monthly guard.
+
+*(No change to `card-extractor.ts` or `schedule-budget.test.ts`. The budget test
+counts files in `scheduled/`; the new task lives in `callable/`, so it stays 8/10
+and green.)*
 
 ### Data flow
 
 ```
 cron.weekly-market (Sun 06:00 AST, existing schedule)
-  └─ scrape.clasificados               ← NEW callable
-       paginate UDREComListing.asp (plain fetch, windows-1252)
-       → extractListings(card selectors) → ListingRow[]
-       → upsert listings(source="clasificados") on (source, sourceId)
+  └─ scrape.clasificados                         ← NEW callable
+       knownIds = existing 'clasificados' source_ids
+       enumerate UDREComListing.asp?offset=… (plain fetch, windows-1252)
+       → new ids (≤ cap) → fetch UDRealEstateComDetail.asp?ID= → parseDetail
+       → ListingRow[] → upsert listings(source="clasificados") on (source, sourceId)
   └─ match.listing-to-parcel (existing) geocodes listingAddress → nearest parcel ≤500m
   └─ scoring / viability (existing) consumes matched listings
 ```
@@ -149,59 +170,70 @@ No new matching, scoring, or schema code — Clasificados writes into the same
 | `listings` column | Source |
 | --- | --- |
 | `source` | `"clasificados"` |
-| `sourceId` | numeric id from `?ID=` |
+| `sourceId` | numeric id from `?ID=` (results anchor) |
 | `sourceUrl` | `https://www.clasificadosonline.com/UDRealEstateComDetail.asp?ID=<id>` |
-| `askingPrice` | `parsePrice($ money string)` (existing helper) |
-| `listingTitle` | card title (`Tahoma12nounder`) |
-| `listingAddress` | `"<title>, <municipality>, Puerto Rico"` (composed for geocoding) |
-| `areaM2Listed` | `parseAreaM2` if area present on card, else `null` |
-| `brokerName` / `brokerPhone` | `null` in v1 (detail-page only; deferred) |
+| `askingPrice` | detail `span.arial16Black strong` → `parsePrice` |
+| `listingTitle` | detail title (fallback: results anchor text) |
+| `listingAddress` | `"<detail location/municipality>, Puerto Rico"` (composed for geocoding) |
+| `areaM2Listed` | detail area via `parseAreaM2` if present, else `null` |
+| `brokerName` / `brokerPhone` | detail broker block, else `null` |
 | `listingStatus` | `"active"` |
-| `raw` | `{ html: <card outerHTML> }` |
+| `raw` | `{ id, title, location, priceText, brokerName, detailHtml }` |
 | `firstSeenAt` / `lastSeenAt` | defaults / upsert `now` |
 
 ## Error handling
 
-- **Per-page fetch failure:** retried by the fetcher, then that page is skipped and
-  logged; the run continues on already-collected rows (one bad page ≠ dead run).
-- **Block signal on page 0** (403 / challenge / empty): `fetchWithFallback` retries
-  via FireCrawl if configured; if still blocked, throw so `slowRetry` + Trigger.dev
-  observability surface it.
-- **Malformed card:** missing price/title → row recorded with `null`s (schema
-  permits); card with no id/href → skipped.
-- **Runaway guard:** `MAX_PAGES` cap regardless of parsed `total`.
+- **Per-page/detail fetch failure:** retried by the fetcher, then that item is
+  skipped and logged; the run continues on already-collected rows (one bad fetch ≠
+  dead run).
+- **Block signal on results page 0** (403 / challenge / empty): `fetchWithFallback`
+  retries via FireCrawl if configured; if still blocked, throw so `slowRetry` +
+  Trigger.dev observability surface it.
+- **Malformed detail:** missing price/title → row recorded with `null`s (schema
+  permits); results anchor with no id/href → skipped.
+- **Runaway guards:** `maxPages` caps enumeration; `maxDetailFetches` caps detail
+  fetches per run.
 - **Idempotency:** DB upsert on `(source, sourceId)` + `idempotencyKey` on the
   trigger call.
 
 ## Testing (TDD, ≥80% new-code coverage)
 
-- `clasificados-adapter.test.ts` (fixtures, injected stub `HtmlFetcher` — no
-  network): card extraction (ids, titles, municipalities, prices), `offset`
-  pagination sequence + stop condition, address composition, cross-page de-dup,
-  `ListingRow` mapping.
-- `html-fetcher` unit: windows-1252 decode on a byte fixture; `fetchWithFallback`
-  block-detection + fallback selection (both branches, mocked fetchers).
-- `card-extractor.test.ts`: add a case for the new `idFromHref` branch (existing
-  attribute cases stay green).
-- `schedule-budget.test.ts`: unchanged and still passing (no new schedule → stays
-  8/10).
+- `clasificados-adapter.test.ts` (fixtures; injected stub `HtmlFetcher` — no
+  network):
+  - `parseTotal` reads `"30 de 1110"` → `1110`.
+  - `parseResultsPage` on the real fixture → expected count of unique
+    `{id, url, title}` with correct id/url/title.
+  - `parseDetail` on the real fixture → correct `askingPrice` (325000),
+    `listingAddress` composition, `source`/`listingStatus`.
+  - `fetchListings` with a stub fetcher (results fixture for offset 0 + an empty
+    page for offset 30, detail fixture for ids): asserts `offset` sequence, that
+    `knownIds` are skipped, `maxDetailFetches` cap is honored, and detail fetch
+    only happens for new ids.
+- `html-fetcher.test.ts`: windows-1252 decode on a byte fixture; `fetchWithFallback`
+  block-detection selects the fallback (both branches, mocked fetchers).
+- `schedule-budget.test.ts`: unchanged, still green (no new schedule → 8/10).
 
 ## Constraints honored
 
-- **Budget:** free source, cloud fetch, **0 new schedules** (8/10 free-tier cap).
-- **ToS posture (aggressive but polite):** low request rate (~1 s/page, ~37 pages
-  weekly), browser UA, no login, public listing pages only.
-- **Fully automated:** wired into the existing weekly cron; no manual step in
-  steady state (the `verify-` script is operator-assisted, one-time).
+- **Budget:** free source, cloud fetch, **0 new schedules** (8/10 free-tier cap),
+  1 task run/week (detail fetches happen inside that single run, not as N runs).
+- **ToS posture (aggressive but polite):** low request rate (~1 s between fetches,
+  ~37 enumeration pages + capped detail fetches weekly), browser UA, no login,
+  public listing pages only.
+- **Fully automated:** wired into the existing weekly cron; steady state needs no
+  manual step (the `verify-` script is a one-time operator check).
 
 ## Risks / open questions
 
 - **Datacenter-IP blocking (low):** untested whether Clasificados blocks
   Trigger.dev cloud IPs. A defense-free legacy ASP site makes this unlikely; the
-  FireCrawl fallback is the mitigation. The `verify-` script confirms cloud
+  FireCrawl fallback is the mitigation. `verify-clasificados.ts` confirms cloud
   reachability before the schedule relies on it.
-- **Address granularity:** v1 `listingAddress` is barrio + municipality (no
-  street), so matches are coarser than Crexi's. Acceptable for a free source;
-  detail-page enrichment can tighten it later.
-- **Footer-total parsing brittleness:** if the `"<n> de <total>"` text changes, the
-  `MAX_PAGES` cap and empty-page stop condition still bound the crawl safely.
+- **Initial backfill latency:** ~1,110 listings ÷ `maxDetailFetches`/run means the
+  first full crawl spans several weekly runs. Acceptable; the cap protects
+  politeness and run limits. An operator can accelerate via the verify script.
+- **Address granularity:** detail `listingAddress` is municipality/barrio-level (no
+  street on many listings), so matches are coarser than Crexi's. Acceptable for a
+  free source.
+- **Footer-total parsing brittleness:** if `"<n> de <total>"` changes, `maxPages`
+  and the empty-page stop condition still bound the crawl safely.
