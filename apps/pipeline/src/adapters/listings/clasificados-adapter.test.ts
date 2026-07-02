@@ -138,4 +138,43 @@ describe("ClasificadosAdapter.fetchListings", () => {
     await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 0, maxPages: 10 });
     expect(seenOffsets).toEqual([0, CLASIFICADOS_PAGE_SIZE]); // 0 then 30, then stop (30+30>=60)
   });
+
+  it("skips a listing whose detail fetch fails, keeps the rest, and reports the failure", async () => {
+    const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
+    const fetchHtml = vi.fn(async (url: string) => {
+      if (url.includes("UDREComListing.asp")) return pageHtml;
+      if (url.includes("ID=222")) throw new Error("network blip");
+      return detailHtml("$10,000");
+    });
+    const errors: Array<{ url: string; err: unknown }> = [];
+    const adapter = new ClasificadosAdapter(fetchHtml, 0, (url, err) => errors.push({ url, err }));
+
+    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 10, maxPages: 10 });
+
+    // 222's detail fetch threw -> skipped; 111 and 333 still came back
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "333"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].url).toContain("ID=222");
+    expect(errors[0].err).toBeInstanceOf(Error);
+  });
+
+  it("stops paginating on a results-page failure but still detail-enriches what was already collected", async () => {
+    const fetchHtml = vi.fn(async (url: string) => {
+      if (url.includes("UDREComListing.asp")) {
+        const off = Number(new URL(url).searchParams.get("offset"));
+        if (off === 0) return resultsHtml([["111", "M"]], 60); // page 0 OK, total=60 implies more pages
+        throw new Error("timeout"); // page 1 (offset 30) fails
+      }
+      return detailHtml("$75,000");
+    });
+    const errors: Array<{ url: string; err: unknown }> = [];
+    const adapter = new ClasificadosAdapter(fetchHtml, 0, (url, err) => errors.push({ url, err }));
+
+    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 10, maxPages: 10 });
+
+    // page 0's one item was still detail-enriched despite page 1 failing
+    expect(rows.map((r) => r.sourceId)).toEqual(["111"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].url).toContain("UDREComListing.asp");
+  });
 });

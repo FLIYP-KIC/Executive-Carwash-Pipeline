@@ -46,7 +46,13 @@ export interface ResultItem {
   title: string;
 }
 
-/** One entry per commercial-detail title anchor on a results page (de-duped by id). */
+/**
+ * One entry per commercial-detail title anchor in the main paginated grid
+ * (de-duped by id). Uses `a.Tahoma15blacknound`, NOT `a.Ver12nounder` — the
+ * latter is a "featured + recommended elsewhere" widget unrelated to `offset`
+ * pagination (confirmed: `Tahoma15blacknound` yields exactly 30 matches per
+ * page, aligning with the "30 de 1110" footer; see spec Risks section).
+ */
 export function parseResultsPage(html: string): ResultItem[] {
   const root = parse(html ?? "");
   const seen = new Set<string>();
@@ -121,10 +127,13 @@ export interface FetchOpts {
   maxPages: number;
 }
 
+export type FetchErrorHandler = (url: string, err: unknown) => void;
+
 export class ClasificadosAdapter {
   constructor(
     private readonly fetchHtml: HtmlFetcher,
     private readonly delayMs = 1000,
+    private readonly onFetchError: FetchErrorHandler = () => {},
   ) {}
 
   async fetchListings(opts: FetchOpts): Promise<ListingRow[]> {
@@ -134,7 +143,15 @@ export class ClasificadosAdapter {
 
     for (let page = 0; page < opts.maxPages; page++) {
       const offset = page * CLASIFICADOS_PAGE_SIZE;
-      const html = await this.fetchHtml(resultsUrl(offset));
+      const url = resultsUrl(offset);
+      let html: string;
+      try {
+        html = await this.fetchHtml(url);
+      } catch (err) {
+        this.onFetchError(url, err);
+        break; // a results-page failure is likely systemic; stop paginating,
+               // proceed to detail-enrich whatever was already collected
+      }
       if (page === 0) total = parseTotal(html);
       const items = parseResultsPage(html);
       if (items.length === 0) break;
@@ -156,8 +173,12 @@ export class ClasificadosAdapter {
 
     const rows: ListingRow[] = [];
     for (const it of fresh) {
-      const html = await this.fetchHtml(it.url);
-      rows.push(parseDetail(html, it));
+      try {
+        const html = await this.fetchHtml(it.url);
+        rows.push(parseDetail(html, it));
+      } catch (err) {
+        this.onFetchError(it.url, err); // one bad listing skips, run continues
+      }
       await this.sleep();
     }
     return rows;
