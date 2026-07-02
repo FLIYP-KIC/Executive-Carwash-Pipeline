@@ -1,7 +1,8 @@
 # Listings Phase 1B — Clasificados Commercial-for-Sale (Lane A) Design
 
 **Date:** 2026-07-01
-**Status:** Approved (brainstorm); revised after deeper spike (price is detail-only)
+**Status:** Approved (brainstorm); revised twice — (1) price is detail-only,
+(2) results-list selector corrected during implementation (see Risks)
 **Parent spec:** [`2026-06-18-listings-data-sourcing-design.md`](./2026-06-18-listings-data-sourcing-design.md) (sub-project C = acquisition, D = reconciliation)
 **Recon:** [`apps/scraper/recon/RECON-FINDINGS.md`](../../../apps/scraper/recon/RECON-FINDINGS.md)
 **Precedent:** Phase 1A Crexi/Apify (Lane B) — merged PR #5, commit `7c762b4`.
@@ -31,9 +32,9 @@ that Phase 0 recon "hit the search form." A fresh live spike corrects all of tha
    original recon's `grep` silently treat the file as binary → "0 matches".)
 4. **Price is NOT on the results list — only on the detail page.** The paginated
    results page shows, per listing, an image link + a title anchor
-   (`a.Ver12nounder`) whose text bundles title + barrio + municipality (and
-   sometimes a marketing "$339K" inside the free text). The **structured**
-   `askingPrice` (`Precio $325,000`) appears only on
+   (`a.Tahoma15blacknound` — see the selector-correction note in Risks) whose
+   text is a free-text marketing headline, sometimes with a "$339K" embedded in
+   it. The **structured** `askingPrice` (`Precio $325,000`) appears only on
    `UDRealEstateComDetail.asp?ID=`. Since "priced right" is the point of the
    initiative, v1 must fetch detail pages for price — it cannot be list-only.
 
@@ -50,7 +51,7 @@ that Phase 0 recon "hit the search form." A fresh live spike corrects all of tha
 | --- | --- |
 | Commercial for-sale results (paginated) | `GET /UDREComListing.asp?RESPueblos=&Category=&LowPrice=&HighPrice=&IncPrecio=&Submit2=Buscar&Area=&offset=<N>` |
 | Pagination | `offset` in steps of **30**; footer text `"<shown> de <total>"` (e.g. `30 de 1110`) → **~1,110 listings**, ~37 pages |
-| Results: per-listing title anchor | `a.Ver12nounder` — `href="/UDRealEstateComDetail.asp?ID=<n>"`, text = `"<title>, …, <Municipality>"` |
+| Results: per-listing title anchor (main paginated grid) | `a.Tahoma15blacknound` — `href="/UDRealEstateComDetail.asp?ID=<n>"`, text = free-text marketing title, **municipality often absent** (see Risks). Confirmed exactly 30 unique matches per page, aligning with the `"30 de 1110"` footer. |
 | Detail page | `/UDRealEstateComDetail.asp?ID=<numeric>` |
 | Detail: price | `span.arial16Black > strong` → e.g. `$325,000` (often followed by `OMO`) |
 | Detail: location/municipality | trailing segment of the page title / summary line (e.g. `… San Juan - Hato Rey Puerto Rico`) |
@@ -102,8 +103,9 @@ new task is *callable*, wired into the existing `cron.weekly-market`).
    - **Pure parse helpers (unit-tested without network):**
      - `parseTotal(html): number | null` — reads `"<n> de <total>"`.
      - `parseResultsPage(html): { id: string; url: string; title: string }[]` —
-       one entry per `a.Ver12nounder` (id from href, de-duped within page).
-     - `parseDetail(html, id): ListingRow` — price (`span.arial16Black strong`),
+       one entry per `a.Tahoma15blacknound` (id from href, de-duped within page;
+       see Risks for the selector correction).
+     - `parseDetail(html, item): ListingRow` — price (`span.arial16Black strong`),
        municipality/location, category, broker, area; composes
        `listingAddress = "<location>, Puerto Rico"` for geocoding; `source:
        "clasificados"`, `listingStatus: "active"`, `raw` = parsed subset + detail
@@ -232,8 +234,32 @@ No new matching, scoring, or schema code — Clasificados writes into the same
 - **Initial backfill latency:** ~1,110 listings ÷ `maxDetailFetches`/run means the
   first full crawl spans several weekly runs. Acceptable; the cap protects
   politeness and run limits. An operator can accelerate via the verify script.
-- **Address granularity:** detail `listingAddress` is municipality/barrio-level (no
-  street on many listings), so matches are coarser than Crexi's. Acceptable for a
-  free source.
+- **Address granularity (revised, worse than first estimated):** `listingAddress`
+  is composed from the results-list title text, and many titles on the main grid
+  are pure marketing headlines with **no location at all** (e.g. `"Excelente
+  Oportunidad de inversión!"`, `"**FULL REMODELADO DE ESQUINA**"`) — not merely
+  street-level-missing as originally assumed. These rows will fail to geocode and
+  won't parcel-match, but still land in `listings` with real price data (the
+  existing `match.listing-to-parcel` already skips ungeocodable rows safely — no
+  crash, no bad match). Improving this (e.g. sourcing location from the detail
+  page instead of the results title) is a reasonable follow-on, deliberately
+  deferred: it needs a broader sample of detail pages to derive a reliable
+  selector, and the single fixture captured so far isn't enough evidence to build
+  on (the same mistake that caused the selector bug below).
+- **Results-list selector, corrected during implementation (2026-07-01):** initial
+  spike research picked `a.Ver12nounder` for the per-listing anchor, verified with
+  a loose `href` regex (`/ID=(\d+)/`, unanchored to path) that accidentally
+  matched unrelated same-page links sharing that CSS class (e.g.
+  `/PR/Services/Detail.asp?ID=42339`), inflating the apparent match count into a
+  plausible-looking number. The implementer subagent hit a real mismatch against
+  the committed fixture and correctly escalated instead of adjusting the
+  expected test value. Ground truth: `a.Ver12nounder` is a small "featured +
+  recommended elsewhere" widget (15 items, unrelated to `offset` pagination); the
+  **actual main paginated grid** (exactly 30 items/page, matching `"30 de
+  1110"`) lives under **`a.Tahoma15blacknound`**. Selector and expected test
+  values corrected; see the implementation plan for exact values. Lesson: a
+  single loosely-scoped regex probe isn't sufficient evidence for a selector —
+  cross-check the match count against a known-good number (like the page-size
+  footer) before trusting it.
 - **Footer-total parsing brittleness:** if `"<n> de <total>"` changes, `maxPages`
   and the empty-page stop condition still bound the crawl safely.

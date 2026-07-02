@@ -233,15 +233,15 @@ describe("parseTotal", () => {
 });
 
 describe("parseResultsPage", () => {
-  it("extracts unique {id,url,title} per commercial-detail anchor", () => {
+  it("extracts unique {id,url,title} per commercial-detail anchor in the main paginated grid", () => {
     const items = parseResultsPage(RESULTS);
-    expect(items).toHaveLength(20);
+    expect(items).toHaveLength(30); // matches the "30 de 1110" footer page size
     expect(items[0]).toEqual({
-      id: "4894997",
-      url: "https://www.clasificadosonline.com/UDRealEstateComDetail.asp?ID=4894997",
-      title: "Oficinas Condominio San Vicente Ponce PR, Ponce",
+      id: "4869682",
+      url: "https://www.clasificadosonline.com/UDRealEstateComDetail.asp?ID=4869682",
+      title: "Excelente Oportunidad de inversión!",
     });
-    expect(new Set(items.map((i) => i.id)).size).toBe(20); // deduped
+    expect(new Set(items.map((i) => i.id)).size).toBe(30); // deduped
   });
   it("returns [] when no anchors match", () => {
     expect(parseResultsPage("<div></div>")).toEqual([]);
@@ -328,12 +328,18 @@ export interface ResultItem {
   title: string;
 }
 
-/** One entry per commercial-detail title anchor on a results page (de-duped by id). */
+/**
+ * One entry per commercial-detail title anchor in the main paginated grid
+ * (de-duped by id). Uses `a.Tahoma15blacknound`, NOT `a.Ver12nounder` — the
+ * latter is a "featured + recommended elsewhere" widget unrelated to `offset`
+ * pagination (confirmed: `Tahoma15blacknound` yields exactly 30 matches per
+ * page, aligning with the "30 de 1110" footer; see spec Risks section).
+ */
 export function parseResultsPage(html: string): ResultItem[] {
   const root = parse(html ?? "");
   const seen = new Set<string>();
   const items: ResultItem[] = [];
-  for (const a of root.querySelectorAll("a.Ver12nounder")) {
+  for (const a of root.querySelectorAll("a.Tahoma15blacknound")) {
     const href = a.getAttribute("href") ?? "";
     const m = href.match(/UDRealEstateComDetail\.asp\?ID=(\d+)/i);
     if (!m) continue;
@@ -487,8 +493,10 @@ Append to `apps/pipeline/src/adapters/listings/clasificados-adapter.test.ts`:
 import { vi } from "vitest";
 import { ClasificadosAdapter, CLASIFICADOS_PAGE_SIZE } from "./clasificados-adapter";
 
+// Real ids are always numeric (e.g. 4869682) — keep synthetic ids numeric too so
+// they exercise the same `(\d+)` capture the production code uses on real hrefs.
 const anchor = (id: string, muni: string) =>
-  `<a class="Ver12nounder" href="/UDRealEstateComDetail.asp?ID=${id}">Titulo ${id}, ${muni}</a>`;
+  `<a class="Tahoma15blacknound" href="/UDRealEstateComDetail.asp?ID=${id}">Titulo ${id}, ${muni}</a>`;
 
 const resultsHtml = (ids: [string, string][], total: number) =>
   `<html><body>${ids.map(([id, m]) => anchor(id, m)).join("")}<span>1 de ${total}</span></body></html>`;
@@ -498,38 +506,38 @@ const detailHtml = (price: string) =>
 
 describe("ClasificadosAdapter.fetchListings", () => {
   it("enumerates, skips known ids, caps detail fetches, and enriches only new ids", async () => {
-    const pageHtml = resultsHtml([["A", "Bayamón"], ["B", "Ponce"], ["C", "Caguas"]], 3);
+    const pageHtml = resultsHtml([["111", "Bayamón"], ["222", "Ponce"], ["333", "Caguas"]], 3);
     const fetchHtml = vi.fn(async (url: string) => {
       if (url.includes("UDREComListing.asp")) return pageHtml; // total=3 -> single page
-      if (url.includes("ID=A")) return detailHtml("$100,000");
-      if (url.includes("ID=C")) return detailHtml("$200,000");
+      if (url.includes("ID=111")) return detailHtml("$100,000");
+      if (url.includes("ID=333")) return detailHtml("$200,000");
       throw new Error(`unexpected url ${url}`);
     });
     const adapter = new ClasificadosAdapter(fetchHtml, 0); // no delay in tests
 
     const rows = await adapter.fetchListings({
-      knownIds: new Set(["B"]), // B already stored -> skipped
+      knownIds: new Set(["222"]), // 222 already stored -> skipped
       maxDetailFetches: 5,
       maxPages: 10,
     });
 
-    // enumerated A,B,C; B skipped -> detail fetched for A and C only
-    expect(rows.map((r) => r.sourceId)).toEqual(["A", "C"]);
+    // enumerated 111,222,333; 222 skipped -> detail fetched for 111 and 333 only
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "333"]);
     expect(rows[0].askingPrice).toBe(100000);
     expect(rows[1].askingPrice).toBe(200000);
     // one results fetch (total=3 stops pagination) + two detail fetches
     expect(fetchHtml).toHaveBeenCalledTimes(3);
-    expect(fetchHtml).not.toHaveBeenCalledWith(expect.stringContaining("ID=B"));
+    expect(fetchHtml).not.toHaveBeenCalledWith(expect.stringContaining("ID=222"));
   });
 
   it("honors maxDetailFetches cap", async () => {
-    const pageHtml = resultsHtml([["A", "X"], ["B", "Y"], ["C", "Z"]], 3);
+    const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
     const fetchHtml = vi.fn(async (url: string) =>
       url.includes("UDREComListing.asp") ? pageHtml : detailHtml("$50,000"),
     );
     const adapter = new ClasificadosAdapter(fetchHtml, 0);
     const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 2, maxPages: 10 });
-    expect(rows.map((r) => r.sourceId)).toEqual(["A", "B"]); // capped at 2
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222"]); // capped at 2
   });
 
   it("paginates by offset until total is reached", async () => {
@@ -538,8 +546,8 @@ describe("ClasificadosAdapter.fetchListings", () => {
       if (url.includes("UDREComListing.asp")) {
         const off = Number(new URL(url).searchParams.get("offset"));
         seenOffsets.push(off);
-        // total=60 -> two pages (offset 0 and 30); distinct ids per page
-        return resultsHtml([[`id${off}a`, "M"], [`id${off}b`, "M"]], 60);
+        // total=60 -> two pages (offset 0 and 30); distinct numeric ids per page
+        return resultsHtml([[String(off + 1), "M"], [String(off + 2), "M"]], 60);
       }
       return detailHtml("$10,000");
     });
@@ -891,14 +899,16 @@ Expected: draft PR created on `feat/listings-phase-1b-clasificados`.
 
 **Spec coverage:**
 - "plain fetch in cloud + windows-1252 + FireCrawl fallback" → Task 1 (`html-fetcher`: `plainFetchHtml`, `decodeWindows1252`, `withFallback`, `firecrawlFetcher`).
-- "enumerate results (offset/30, total 1110) → `a.Ver12nounder`" → Task 2 (`resultsUrl`, `parseTotal`, `parseResultsPage`).
+- "enumerate results (offset/30, total 1110) → `a.Tahoma15blacknound`" → Task 2 (`resultsUrl`, `parseTotal`, `parseResultsPage`).
 - "detail-only price + broker + area" → Task 2 (`parseDetail`: `span.arial16Black strong`, `.contact-card`, `N MC`).
 - "bounded two-step (skip known + cap)" → Task 2/3 (`fetchListings` + tests).
 - "cloud task, upsert (source,sourceId), 0 new schedules" → Task 4 + Task 5 (wired into existing `cron.weekly-market`; budget test unchanged).
 - "existing matcher consumes rows" → Task 5 ordering (before `matchListingToParcel`) + composed `listingAddress`.
 - "operator live verify / cloud reachability" → Task 6 + Task 7 Step 3.
 
-**Placeholder scan:** All code blocks are complete and their expected values were computed from the committed fixtures (`parseTotal`→1110, `parseResultsPage`→20 with first id 4894997, `parseDetail`→price 325000 / broker "Ricardo Cofiño y Asociados" / phone "(787) 942-3689"). No TBD/TODO.
+**Placeholder scan:** All code blocks are complete and their expected values were computed from the committed fixtures (`parseTotal`→1110, `parseResultsPage`→30 with first id 4869682 "Excelente Oportunidad de inversión!", `parseDetail`→price 325000 / broker "Ricardo Cofiño y Asociados" / phone "(787) 942-3689"). No TBD/TODO.
+
+**Correction (2026-07-01, during Task 2 implementation):** the original `parseResultsPage` values above (`a.Ver12nounder`, 20 items, first id 4894997) were wrong — traced to a loose unscoped regex in the spike's manual verification that accidentally counted unrelated same-page links. Corrected to `a.Tahoma15blacknound` / 30 items / first id 4869682, cross-checked against the `"30 de 1110"` footer. See the spec's Risks section for the full account. The synthetic `ClasificadosAdapter.fetchListings` test fixtures (Task 3) were also updated to use numeric ids (matching the production `(\d+)` capture) instead of letter ids.
 
 **Type consistency:** `HtmlFetcher` (Task 1) is the injected type in `ClasificadosAdapter` (Task 2) and produced by `defaultClasificadosFetcher`. `ListingRow` (from `listing-types.ts`) is produced by `parseDetail` and consumed by the Task 4 upsert (field names match `scrape-crexi-apify.ts`). `parsePrice` is imported from `listing-types.js`. Constants `CLASIFICADOS_MAX_DETAIL_PER_RUN` / `CLASIFICADOS_MAX_PAGES` defined in Task 2 are used in Tasks 4 and 6. Relative imports use `.js` (NodeNext).
 
