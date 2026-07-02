@@ -409,10 +409,13 @@ export interface FetchOpts {
   maxPages: number;
 }
 
+export type FetchErrorHandler = (url: string, err: unknown) => void;
+
 export class ClasificadosAdapter {
   constructor(
     private readonly fetchHtml: HtmlFetcher,
     private readonly delayMs = 1000,
+    private readonly onFetchError: FetchErrorHandler = () => {},
   ) {}
 
   async fetchListings(opts: FetchOpts): Promise<ListingRow[]> {
@@ -422,7 +425,15 @@ export class ClasificadosAdapter {
 
     for (let page = 0; page < opts.maxPages; page++) {
       const offset = page * CLASIFICADOS_PAGE_SIZE;
-      const html = await this.fetchHtml(resultsUrl(offset));
+      const url = resultsUrl(offset);
+      let html: string;
+      try {
+        html = await this.fetchHtml(url);
+      } catch (err) {
+        this.onFetchError(url, err);
+        break; // a results-page failure is likely systemic; stop paginating,
+               // proceed to detail-enrich whatever was already collected
+      }
       if (page === 0) total = parseTotal(html);
       const items = parseResultsPage(html);
       if (items.length === 0) break;
@@ -444,8 +455,12 @@ export class ClasificadosAdapter {
 
     const rows: ListingRow[] = [];
     for (const it of fresh) {
-      const html = await this.fetchHtml(it.url);
-      rows.push(parseDetail(html, it));
+      try {
+        const html = await this.fetchHtml(it.url);
+        rows.push(parseDetail(html, it));
+      } catch (err) {
+        this.onFetchError(it.url, err); // one bad listing skips, run continues
+      }
       await this.sleep();
     }
     return rows;
@@ -555,6 +570,45 @@ describe("ClasificadosAdapter.fetchListings", () => {
     await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 0, maxPages: 10 });
     expect(seenOffsets).toEqual([0, CLASIFICADOS_PAGE_SIZE]); // 0 then 30, then stop (30+30>=60)
   });
+
+  it("skips a listing whose detail fetch fails, keeps the rest, and reports the failure", async () => {
+    const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
+    const fetchHtml = vi.fn(async (url: string) => {
+      if (url.includes("UDREComListing.asp")) return pageHtml;
+      if (url.includes("ID=222")) throw new Error("network blip");
+      return detailHtml("$10,000");
+    });
+    const errors: Array<{ url: string; err: unknown }> = [];
+    const adapter = new ClasificadosAdapter(fetchHtml, 0, (url, err) => errors.push({ url, err }));
+
+    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 10, maxPages: 10 });
+
+    // 222's detail fetch threw -> skipped; 111 and 333 still came back
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "333"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].url).toContain("ID=222");
+    expect(errors[0].err).toBeInstanceOf(Error);
+  });
+
+  it("stops paginating on a results-page failure but still detail-enriches what was already collected", async () => {
+    const fetchHtml = vi.fn(async (url: string) => {
+      if (url.includes("UDREComListing.asp")) {
+        const off = Number(new URL(url).searchParams.get("offset"));
+        if (off === 0) return resultsHtml([["111", "M"]], 60); // page 0 OK, total=60 implies more pages
+        throw new Error("timeout"); // page 1 (offset 30) fails
+      }
+      return detailHtml("$75,000");
+    });
+    const errors: Array<{ url: string; err: unknown }> = [];
+    const adapter = new ClasificadosAdapter(fetchHtml, 0, (url, err) => errors.push({ url, err }));
+
+    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 10, maxPages: 10 });
+
+    // page 0's one item was still detail-enriched despite page 1 failing
+    expect(rows.map((r) => r.sourceId)).toEqual(["111"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].url).toContain("UDREComListing.asp");
+  });
 });
 ```
 
@@ -616,7 +670,9 @@ export const scrapeClasificados = task({
     const knownIds = new Set(existing.map((r) => r.sourceId));
     logger.log(`clasificados: ${knownIds.size} ids already stored`);
 
-    const adapter = new ClasificadosAdapter(defaultClasificadosFetcher());
+    const adapter = new ClasificadosAdapter(defaultClasificadosFetcher(), undefined, (url, err) =>
+      logger.warn(`clasificados: fetch failed, skipping`, { url, err: String(err) })
+    );
     const rows = await adapter.fetchListings({
       knownIds,
       maxDetailFetches: CLASIFICADOS_MAX_DETAIL_PER_RUN,
@@ -767,7 +823,9 @@ const existing = await db
 const knownIds = new Set(existing.map((r) => r.sourceId));
 console.error(`Existing clasificados ids: ${knownIds.size}`);
 
-const adapter = new ClasificadosAdapter(defaultClasificadosFetcher());
+const adapter = new ClasificadosAdapter(defaultClasificadosFetcher(), undefined, (url, err) =>
+  console.error(`clasificados: fetch failed, skipping: ${url}`, err)
+);
 const rows = await adapter.fetchListings({
   knownIds,
   maxDetailFetches: VERIFY_MAX_DETAIL,
@@ -908,7 +966,9 @@ Expected: draft PR created on `feat/listings-phase-1b-clasificados`.
 
 **Placeholder scan:** All code blocks are complete and their expected values were computed from the committed fixtures (`parseTotal`→1110, `parseResultsPage`→30 with first id 4869682 "Excelente Oportunidad de inversión!", `parseDetail`→price 325000 / broker "Ricardo Cofiño y Asociados" / phone "(787) 942-3689"). No TBD/TODO.
 
-**Correction (2026-07-01, during Task 2 implementation):** the original `parseResultsPage` values above (`a.Ver12nounder`, 20 items, first id 4894997) were wrong — traced to a loose unscoped regex in the spike's manual verification that accidentally counted unrelated same-page links. Corrected to `a.Tahoma15blacknound` / 30 items / first id 4869682, cross-checked against the `"30 de 1110"` footer. See the spec's Risks section for the full account. The synthetic `ClasificadosAdapter.fetchListings` test fixtures (Task 3) were also updated to use numeric ids (matching the production `(\d+)` capture) instead of letter ids.
+**Correction 1 (2026-07-01, during Task 2 implementation):** the original `parseResultsPage` values above (`a.Ver12nounder`, 20 items, first id 4894997) were wrong — traced to a loose unscoped regex in the spike's manual verification that accidentally counted unrelated same-page links. Corrected to `a.Tahoma15blacknound` / 30 items / first id 4869682, cross-checked against the `"30 de 1110"` footer. See the spec's Risks section for the full account. The synthetic `ClasificadosAdapter.fetchListings` test fixtures (Task 3) were also updated to use numeric ids (matching the production `(\d+)` capture) instead of letter ids.
+
+**Correction 2 (2026-07-01, code-quality review of Task 2/3):** the original `fetchListings` had no error isolation — a single failed fetch anywhere in either loop propagated out and discarded all already-collected/enriched rows, contradicting the spec's own "Error handling" section ("one bad fetch ≠ dead run"). Fixed by wrapping both loops in try/catch with an injectable `onFetchError` hook (defaults to a no-op so the adapter itself never needs `console.*`, per this repo's no-console.log convention): a results-page failure stops further pagination but proceeds to detail-enrich whatever was already collected; a detail-page failure skips just that listing. Task 4 and Task 6 (below) now wire `logger.warn` / `console.error` through the hook respectively, so failures are visible without violating the adapter's own logging discipline. Two new tests cover both branches.
 
 **Type consistency:** `HtmlFetcher` (Task 1) is the injected type in `ClasificadosAdapter` (Task 2) and produced by `defaultClasificadosFetcher`. `ListingRow` (from `listing-types.ts`) is produced by `parseDetail` and consumed by the Task 4 upsert (field names match `scrape-crexi-apify.ts`). `parsePrice` is imported from `listing-types.js`. Constants `CLASIFICADOS_MAX_DETAIL_PER_RUN` / `CLASIFICADOS_MAX_PAGES` defined in Task 2 are used in Tasks 4 and 6. Relative imports use `.js` (NodeNext).
 
