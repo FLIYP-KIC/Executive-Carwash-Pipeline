@@ -190,17 +190,26 @@ describe("enrichFromDetail", () => {
   });
 });
 
-const anchor = (id: string, muni: string) =>
-  `<a class="Tahoma15blacknound" href="/UDRealEstateComDetail.asp?ID=${id}">Titulo ${id}, ${muni}</a>`;
+// Synthetic card: numeric ids (matching the production (\d+) capture), with the
+// same structured price/barrio/municipality elements the real grid carries.
+const anchor = (id: string, muni: string) => `
+  <td>
+    <a class="Tahoma15blacknound" href="/UDRealEstateComDetail.asp?ID=${id}">Titulo ${id}</a>
+    <span class="tahoma14hbluenoUnder">$50,000</span>
+    <a href="/UDREListingCOBarrio.asp?ID=1">Sector-Test</a>
+    <a href="/UDREListing.asp?RESPueblos=${muni}">${muni}</a>
+  </td>`;
 
 const resultsHtml = (ids: [string, string][], total: number) =>
-  `<html><body>${ids.map(([id, m]) => anchor(id, m)).join("")}<span>1 de ${total}</span></body></html>`;
+  `<html><body><table><tr>${ids.map(([id, m]) => anchor(id, m)).join("")}</tr></table><span>1 de ${total}</span></body></html>`;
 
 const detailHtml = (price: string) =>
-  `<html><body><span class="arial16Black">Precio <strong>${price}</strong></span></body></html>`;
+  `<html><body><span class="arial16Black">Precio <strong>${price}</strong></span>
+   <iframe src="/tomtom-sdk/tomtommapt21.asp?paramRad=1.5&amp;paramLat=18.40000&amp;paramLon=-66.10000&amp;paramZoom=14"></iframe>
+   </body></html>`;
 
 describe("ClasificadosAdapter.fetchListings", () => {
-  it("enumerates, skips known ids, caps detail fetches, and enriches only new ids", async () => {
+  it("returns card rows for ALL enumerated ids and detail-enriches only un-enriched ones", async () => {
     const pageHtml = resultsHtml([["111", "Bayamón"], ["222", "Ponce"], ["333", "Caguas"]], 3);
     const fetchHtml = vi.fn(async (url: string) => {
       if (url.includes("UDREComListing.asp")) return pageHtml; // total=3 -> single page
@@ -211,28 +220,42 @@ describe("ClasificadosAdapter.fetchListings", () => {
     const adapter = new ClasificadosAdapter(fetchHtml, 0); // no delay in tests
 
     const rows = await adapter.fetchListings({
-      knownIds: new Set(["222"]), // 222 already stored -> skipped
+      knownDetailIds: new Set(["222"]), // 222 already enriched -> card-refresh only
       maxDetailFetches: 5,
       maxPages: 10,
     });
 
-    // enumerated 111,222,333; 222 skipped -> detail fetched for 111 and 333 only
-    expect(rows.map((r) => r.sourceId)).toEqual(["111", "333"]);
-    expect(rows[0].askingPrice).toBe(100000);
-    expect(rows[1].askingPrice).toBe(200000);
-    // one results fetch (total=3 stops pagination) + two detail fetches
-    expect(fetchHtml).toHaveBeenCalledTimes(3);
+    // ALL THREE come back (card-first ingest), in enumeration order
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]);
+    // enriched rows carry detail price + coords + stamp
+    const r111 = rows[0];
+    expect(r111.askingPrice).toBe(100000);
+    expect((r111.raw as Record<string, unknown>).lat).toBe(18.4);
+    expect(typeof (r111.raw as Record<string, unknown>).detailFetchedAt).toBe("string");
+    // known id kept its card data, no detail fetch, no stamp
+    const r222 = rows[1];
+    expect(r222.askingPrice).toBe(50000); // card price
+    expect(r222.listingAddress).toBe("Sector Test, Ponce, Puerto Rico");
+    expect((r222.raw as Record<string, unknown>).detailFetchedAt).toBeUndefined();
     expect(fetchHtml).not.toHaveBeenCalledWith(expect.stringContaining("ID=222"));
+    // one results fetch + two detail fetches
+    expect(fetchHtml).toHaveBeenCalledTimes(3);
   });
 
-  it("honors maxDetailFetches cap", async () => {
+  it("honors maxDetailFetches cap but still returns card rows beyond the cap", async () => {
     const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
     const fetchHtml = vi.fn(async (url: string) =>
-      url.includes("UDREComListing.asp") ? pageHtml : detailHtml("$50,000"),
+      url.includes("UDREComListing.asp") ? pageHtml : detailHtml("$77,000"),
     );
     const adapter = new ClasificadosAdapter(fetchHtml, 0);
-    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 2, maxPages: 10 });
-    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222"]); // capped at 2
+    const rows = await adapter.fetchListings({
+      knownDetailIds: new Set(),
+      maxDetailFetches: 2,
+      maxPages: 10,
+    });
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]); // all ingested
+    expect(rows.filter((r) => (r.raw as Record<string, unknown>).detailFetchedAt)).toHaveLength(2); // only 2 enriched
+    expect(rows[2].askingPrice).toBe(50000); // card price for the un-enriched one
   });
 
   it("paginates by offset until total is reached", async () => {
@@ -241,17 +264,17 @@ describe("ClasificadosAdapter.fetchListings", () => {
       if (url.includes("UDREComListing.asp")) {
         const off = Number(new URL(url).searchParams.get("offset"));
         seenOffsets.push(off);
-        // total=60 -> two pages (offset 0 and 30); distinct ids per page
+        // total=60 -> two pages (offset 0 and 30); distinct numeric ids per page
         return resultsHtml([[String(off + 1), "M"], [String(off + 2), "M"]], 60);
       }
       return detailHtml("$10,000");
     });
     const adapter = new ClasificadosAdapter(fetchHtml, 0);
-    await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 0, maxPages: 10 });
+    await adapter.fetchListings({ knownDetailIds: new Set(), maxDetailFetches: 0, maxPages: 10 });
     expect(seenOffsets).toEqual([0, CLASIFICADOS_PAGE_SIZE]); // 0 then 30, then stop (30+30>=60)
   });
 
-  it("skips a listing whose detail fetch fails, keeps the rest, and reports the failure", async () => {
+  it("skips a listing whose detail fetch fails but keeps its CARD row, and reports the failure", async () => {
     const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
     const fetchHtml = vi.fn(async (url: string) => {
       if (url.includes("UDREComListing.asp")) return pageHtml;
@@ -261,13 +284,18 @@ describe("ClasificadosAdapter.fetchListings", () => {
     const errors: Array<{ url: string; err: unknown }> = [];
     const adapter = new ClasificadosAdapter(fetchHtml, 0, (url, err) => errors.push({ url, err }));
 
-    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 10, maxPages: 10 });
+    const rows = await adapter.fetchListings({
+      knownDetailIds: new Set(),
+      maxDetailFetches: 10,
+      maxPages: 10,
+    });
 
-    // 222's detail fetch threw -> skipped; 111 and 333 still came back
-    expect(rows.map((r) => r.sourceId)).toEqual(["111", "333"]);
+    // 222's detail fetch threw -> card row kept, just not enriched
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]);
+    expect((rows[1].raw as Record<string, unknown>).detailFetchedAt).toBeUndefined();
+    expect(rows[1].askingPrice).toBe(50000); // card price still present
     expect(errors).toHaveLength(1);
     expect(errors[0].url).toContain("ID=222");
-    expect(errors[0].err).toBeInstanceOf(Error);
   });
 
   it("stops paginating on a results-page failure but still detail-enriches what was already collected", async () => {
@@ -282,10 +310,14 @@ describe("ClasificadosAdapter.fetchListings", () => {
     const errors: Array<{ url: string; err: unknown }> = [];
     const adapter = new ClasificadosAdapter(fetchHtml, 0, (url, err) => errors.push({ url, err }));
 
-    const rows = await adapter.fetchListings({ knownIds: new Set(), maxDetailFetches: 10, maxPages: 10 });
+    const rows = await adapter.fetchListings({
+      knownDetailIds: new Set(),
+      maxDetailFetches: 10,
+      maxPages: 10,
+    });
 
-    // page 0's one item was still detail-enriched despite page 1 failing
     expect(rows.map((r) => r.sourceId)).toEqual(["111"]);
+    expect(rows[0].askingPrice).toBe(75000); // detail-enriched despite pagination failure
     expect(errors).toHaveLength(1);
     expect(errors[0].url).toContain("UDREComListing.asp");
   });

@@ -233,7 +233,8 @@ export function enrichFromDetail(row: ListingRow, html: string): ListingRow {
 }
 
 export interface FetchOpts {
-  knownIds: Set<string>;
+  /** Ids already detail-enriched (raw.detailFetchedAt present) — card-refreshed only. */
+  knownDetailIds: Set<string>;
   maxDetailFetches: number;
   maxPages: number;
 }
@@ -278,21 +279,25 @@ export class ClasificadosAdapter {
       await this.sleep();
     }
 
+    // Card-first: EVERY enumerated listing becomes a row (full-inventory ingest).
+    const byId = new Map<string, ListingRow>();
+    for (const it of collected) byId.set(it.id, cardToListingRow(it));
+
+    // Bounded second pass: detail-enrich only ids not yet enriched.
     const fresh = collected
-      .filter((it) => !opts.knownIds.has(it.id))
+      .filter((it) => !opts.knownDetailIds.has(it.id))
       .slice(0, opts.maxDetailFetches);
 
-    const rows: ListingRow[] = [];
     for (const it of fresh) {
       try {
         const html = await this.fetchHtml(it.url);
-        rows.push(parseDetail(html, it));
+        byId.set(it.id, enrichFromDetail(byId.get(it.id)!, html));
       } catch (err) {
-        this.onFetchError(it.url, err); // one bad listing skips, run continues
+        this.onFetchError(it.url, err); // card row survives; enrichment retries a future run
       }
       await this.sleep();
     }
-    return rows;
+    return [...byId.values()];
   }
 
   private sleep(): Promise<void> {
