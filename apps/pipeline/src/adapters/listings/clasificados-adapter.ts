@@ -44,6 +44,22 @@ export interface ResultItem {
   id: string;
   url: string;
   title: string;
+  /** Structured price from the card's price span (e.g. "$110,000"); null when the card has none. */
+  cardPriceText: string | null;
+  /** Barrio/sector label from the card's UDREListingCOBarrio link (e.g. "Sector-Mariano Colon"). */
+  barrio: string | null;
+  /** Municipality from the card's RESPueblos link href (machine-readable, e.g. "Toa Baja - Levittown"). */
+  municipio: string | null;
+}
+
+/** Walk up to the enclosing <td> that lays out one listing card. */
+function closestTd(el: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el;
+  for (let i = 0; i < 6 && cur; i++) {
+    if (cur.tagName === "TD") return cur;
+    cur = cur.parentNode as HTMLElement | null;
+  }
+  return null;
 }
 
 /**
@@ -52,9 +68,21 @@ export interface ResultItem {
  * latter is a "featured + recommended elsewhere" widget unrelated to `offset`
  * pagination (confirmed: `Tahoma15blacknound` yields exactly 30 matches per
  * page, aligning with the "30 de 1110" footer; see spec Risks section).
+ *
+ * Each card's enclosing <td> also carries structured price, barrio, and
+ * municipality links (verified 30/30 on the committed fixture AND live at
+ * offsets 0 and 300 — see the 1C spec's spike findings).
+ *
+ * `parseNoneClosedTags` is required: the live results page has unmatched
+ * closing tags (e.g. a stray `</font>` before `</a></td>` in an adjacent
+ * image cell) that otherwise make node-html-parser's default recovery pop
+ * the tree all the way back to `<html>`, flattening every card's title
+ * anchor to a sibling of the document root instead of a `<td>` descendant —
+ * verified against the real fixture: without this option, `closestTd`
+ * resolves to null for all 30/30 cards.
  */
 export function parseResultsPage(html: string): ResultItem[] {
-  const root = parse(html ?? "");
+  const root = parse(html ?? "", { parseNoneClosedTags: true });
   const seen = new Set<string>();
   const items: ResultItem[] = [];
   for (const a of root.querySelectorAll("a.Tahoma15blacknound")) {
@@ -64,9 +92,76 @@ export function parseResultsPage(html: string): ResultItem[] {
     const id = m[1];
     if (seen.has(id)) continue;
     seen.add(id);
-    items.push({ id, url: detailUrl(id), title: a.text.trim() });
+
+    let cardPriceText: string | null = null;
+    let barrio: string | null = null;
+    let municipio: string | null = null;
+    const td = closestTd(a);
+    if (td) {
+      for (const s of td.querySelectorAll("span.tahoma14hbluenoUnder")) {
+        const t = s.text.trim();
+        if (/^\$[\d,]+$/.test(t)) {
+          cardPriceText = t;
+          break;
+        }
+      }
+      for (const link of td.querySelectorAll("a")) {
+        const h = link.getAttribute("href") ?? "";
+        if (barrio === null && /UDREListingCOBarrio\.asp\?ID=\d+/i.test(h)) {
+          barrio = link.text.trim() || null;
+        }
+        const mm = h.match(/RESPueblos=([^"&]+)/i);
+        if (municipio === null && mm) {
+          try {
+            municipio = decodeURIComponent(mm[1]).trim() || null;
+          } catch {
+            municipio = mm[1].trim() || null;
+          }
+        }
+        if (barrio !== null && municipio !== null) break;
+      }
+    }
+
+    items.push({ id, url: detailUrl(id), title: a.text.trim(), cardPriceText, barrio, municipio });
   }
   return items;
+}
+
+/** "Sector-Mariano Colon" -> "Sector Mariano Colon" (first hyphen only; geocodes naturally). */
+function normalizeBarrio(barrio: string): string {
+  return barrio.replace("-", " ").replace(/\s+/g, " ").trim();
+}
+
+/** Card-only ListingRow: every enumerated listing lands with a geocodable address. */
+export function cardToListingRow(item: ResultItem): ListingRow {
+  const parts: string[] = [];
+  if (item.barrio) parts.push(normalizeBarrio(item.barrio));
+  if (item.municipio) parts.push(item.municipio);
+  const listingAddress =
+    parts.length > 0
+      ? `${parts.join(", ")}, Puerto Rico`
+      : item.title
+        ? `${item.title}, Puerto Rico`
+        : null;
+  return {
+    source: "clasificados",
+    sourceId: item.id,
+    sourceUrl: item.url,
+    askingPrice: parsePrice(item.cardPriceText),
+    listingTitle: item.title || null,
+    listingAddress,
+    areaM2Listed: parseAreaMcFromTitle(item.title),
+    brokerName: null,
+    brokerPhone: null,
+    listingStatus: "active",
+    raw: {
+      id: item.id,
+      title: item.title,
+      cardPriceText: item.cardPriceText,
+      barrio: item.barrio,
+      municipio: item.municipio,
+    },
+  };
 }
 
 /** "6,477 MC" (metros cuadrados) in the title -> m². */

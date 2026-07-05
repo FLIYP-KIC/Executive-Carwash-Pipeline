@@ -9,6 +9,8 @@ import {
   parseTotal,
   parseResultsPage,
   parseDetail,
+  cardToListingRow,
+  enrichFromDetail,
   ClasificadosAdapter,
   CLASIFICADOS_PAGE_SIZE,
 } from "./clasificados-adapter";
@@ -42,18 +44,100 @@ describe("parseTotal", () => {
 });
 
 describe("parseResultsPage", () => {
-  it("extracts unique {id,url,title} per commercial-detail anchor in the main paginated grid", () => {
+  it("extracts rich card data per commercial-detail anchor in the main paginated grid", () => {
     const items = parseResultsPage(RESULTS);
     expect(items).toHaveLength(30); // matches the "30 de 1110" footer page size
     expect(items[0]).toEqual({
       id: "4869682",
       url: "https://www.clasificadosonline.com/UDRealEstateComDetail.asp?ID=4869682",
       title: "Excelente Oportunidad de inversión!",
+      cardPriceText: "$110,000",
+      barrio: "Sector-Mariano Colon",
+      municipio: "Coamo",
+    });
+    expect(items[1]).toMatchObject({
+      id: "4867051",
+      barrio: "Sector-Palo Seco",
+      municipio: "Toa Baja - Levittown",
     });
     expect(new Set(items.map((i) => i.id)).size).toBe(30); // deduped
+    // every card on the real fixture carries barrio + municipality
+    expect(items.every((i) => i.barrio !== null)).toBe(true);
+    expect(items.every((i) => i.municipio !== null)).toBe(true);
   });
+
   it("returns [] when no anchors match", () => {
     expect(parseResultsPage("<div></div>")).toEqual([]);
+  });
+
+  it("tolerates a card missing price/location (fields null, card still returned)", () => {
+    const bare = `<table><tr><td>
+      <a href="/UDRealEstateComDetail.asp?ID=999" class="Tahoma15blacknound">Bare card</a>
+    </td></tr></table>`;
+    const items = parseResultsPage(bare);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toEqual({
+      id: "999",
+      url: "https://www.clasificadosonline.com/UDRealEstateComDetail.asp?ID=999",
+      title: "Bare card",
+      cardPriceText: null,
+      barrio: null,
+      municipio: null,
+    });
+  });
+});
+
+describe("cardToListingRow", () => {
+  it("composes a geocodable address and card price", () => {
+    const row = cardToListingRow({
+      id: "4869682",
+      url: detailUrl("4869682"),
+      title: "Excelente Oportunidad de inversión!",
+      cardPriceText: "$110,000",
+      barrio: "Sector-Mariano Colon",
+      municipio: "Coamo",
+    });
+    expect(row.source).toBe("clasificados");
+    expect(row.sourceId).toBe("4869682");
+    expect(row.askingPrice).toBe(110000);
+    // first hyphen of the barrio label becomes a space for natural geocoding
+    expect(row.listingAddress).toBe("Sector Mariano Colon, Coamo, Puerto Rico");
+    expect(row.brokerName).toBeNull();
+    expect(row.brokerPhone).toBeNull();
+    expect(row.listingStatus).toBe("active");
+    expect(row.raw).toEqual({
+      id: "4869682",
+      title: "Excelente Oportunidad de inversión!",
+      cardPriceText: "$110,000",
+      barrio: "Sector-Mariano Colon",
+      municipio: "Coamo",
+    });
+  });
+
+  it("falls back to municipality-only address, then title-based, then null", () => {
+    const base = { id: "1", url: detailUrl("1"), title: "T", cardPriceText: null };
+    expect(cardToListingRow({ ...base, barrio: null, municipio: "Ponce" }).listingAddress).toBe(
+      "Ponce, Puerto Rico"
+    );
+    expect(cardToListingRow({ ...base, barrio: null, municipio: null }).listingAddress).toBe(
+      "T, Puerto Rico"
+    );
+    expect(
+      cardToListingRow({ ...base, title: "", barrio: null, municipio: null }).listingAddress
+    ).toBeNull();
+    expect(cardToListingRow({ ...base, barrio: null, municipio: null }).askingPrice).toBeNull();
+  });
+
+  it("keeps the MC-area heuristic from the title", () => {
+    const row = cardToListingRow({
+      id: "2",
+      url: detailUrl("2"),
+      title: "Lote Comercial, 6,477 MC en Rexville",
+      cardPriceText: "$500,000",
+      barrio: "Urbanizacion-Rexville",
+      municipio: "Bayamón",
+    });
+    expect(row.areaM2Listed).toBe(6477);
   });
 });
 
