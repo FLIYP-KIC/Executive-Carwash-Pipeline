@@ -903,6 +903,181 @@ git commit -m "feat: coords-first matching + 30-day geocode-miss guard (phase 1c
 
 ---
 
+## Task 6A: Production-run hardening (adapter) — added from Group A code review
+
+Two Important findings from the Task 1–3 code-quality review, plus two minor test
+gaps, all landing in the adapter before Task 6 wires the task to it.
+
+**Files:**
+- Modify: `apps/pipeline/src/adapters/listings/clasificados-adapter.ts`
+- Test: `apps/pipeline/src/adapters/listings/clasificados-adapter.test.ts`
+
+- [ ] **Step 1: Write the failing tests**
+
+Append inside the existing `describe("ClasificadosAdapter.fetchListings", ...)` block:
+
+```ts
+  it("dedupes an id that appears on two different result pages", async () => {
+    const fetchHtml = vi.fn(async (url: string) => {
+      if (url.includes("UDREComListing.asp")) {
+        const off = Number(new URL(url).searchParams.get("offset"));
+        // id "222" appears on BOTH pages (offset drift during scrape)
+        return off === 0
+          ? resultsHtml([["111", "M"], ["222", "M"]], 60)
+          : resultsHtml([["222", "M"], ["333", "M"]], 60);
+      }
+      return detailHtml("$10,000");
+    });
+    const adapter = new ClasificadosAdapter(fetchHtml, 0);
+    const rows = await adapter.fetchListings({ knownDetailIds: new Set(), maxDetailFetches: 0, maxPages: 10 });
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]); // no duplicate 222
+  });
+
+  it("stays bounded by maxPages when the total footer is missing", async () => {
+    const seenOffsets: number[] = [];
+    const fetchHtml = vi.fn(async (url: string) => {
+      const off = Number(new URL(url).searchParams.get("offset"));
+      seenOffsets.push(off);
+      // no "N de TOTAL" footer at all; fresh ids every page -> only maxPages stops it
+      return `<html><body><table><tr>${anchor(String(off + 1), "M")}</tr></table></body></html>`;
+    });
+    const adapter = new ClasificadosAdapter(fetchHtml, 0);
+    await adapter.fetchListings({ knownDetailIds: new Set(), maxDetailFetches: 0, maxPages: 3 });
+    expect(seenOffsets).toEqual([0, 30, 60]); // exactly maxPages fetches
+  });
+
+  it("stops issuing fetches once deadlineAt passes but returns everything collected", async () => {
+    const t0 = Date.now();
+    // Date.now sequence: enumeration page-0 check (t0), detail #1 check (t0),
+    // detail #2 check (past deadline) -> stop before fetching #2.
+    const nowSpy = vi
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(t0) // enumeration loop check, page 0
+      .mockReturnValueOnce(t0) // enrichment loop check, item 1
+      .mockReturnValue(t0 + 10_000); // all later checks: past deadline
+    try {
+      const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
+      const fetchHtml = vi.fn(async (url: string) =>
+        url.includes("UDREComListing.asp") ? pageHtml : detailHtml("$88,000"),
+      );
+      const adapter = new ClasificadosAdapter(fetchHtml, 0);
+      const rows = await adapter.fetchListings({
+        knownDetailIds: new Set(),
+        maxDetailFetches: 10,
+        maxPages: 10,
+        deadlineAt: t0 + 5_000,
+      });
+      // all card rows returned; only item 1 got enriched before the deadline
+      expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]);
+      expect(rows.filter((r) => (r.raw as Record<string, unknown>).detailFetchedAt)).toHaveLength(1);
+      expect(fetchHtml).toHaveBeenCalledTimes(2); // 1 results page + 1 detail
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+```
+
+And append a new describe for the stamp guard (after the `enrichFromDetail` describe):
+
+```ts
+describe("enrichFromDetail stamp guard", () => {
+  const item = {
+    id: "5",
+    url: detailUrl("5"),
+    title: "T",
+    cardPriceText: "$70,000",
+    barrio: "Sector-X",
+    municipio: "Ponce",
+  };
+
+  it("does NOT stamp a substantial-but-corrupted page (no site fingerprint) so it retries next run", () => {
+    const cardRow = cardToListingRow(item);
+    const corrupted = `<html><body>${"lorem ipsum ".repeat(60)}</body></html>`; // >500 chars, passes looksBlocked
+    const row = enrichFromDetail(cardRow, corrupted);
+    expect(row).toEqual(cardRow); // unchanged: no stamp, card data intact
+  });
+
+  it("DOES stamp a sparse-but-real page (site fingerprint present, no price/broker/coords)", () => {
+    const cardRow = cardToListingRow(item);
+    const sparseReal = `<html><body>
+      <img src="https://imgcache.clasificadosonline.com/UDClasMedia/l/col-logo.png" />
+      ${"filler ".repeat(80)}</body></html>`;
+    const row = enrichFromDetail(cardRow, sparseReal);
+    expect((row.raw as Record<string, unknown>).detailFetchedAt).toBeDefined();
+    expect(row.askingPrice).toBe(70000); // card price kept
+  });
+});
+```
+
+Also UPDATE the existing `enrichFromDetail` test `"keeps the card price when the detail page has none, and tolerates missing coords/broker"`: its fixture html `"<html><body>nothing useful</body></html>"` would now (correctly) not be stamped — change that fixture string to include the fingerprint so the test keeps asserting the sparse-but-real behavior:
+
+```ts
+    const row = enrichFromDetail(
+      cardRow,
+      `<html><body><img src="https://imgcache.clasificadosonline.com/x.png" /> nothing useful</body></html>`
+    );
+```
+
+- [ ] **Step 2: Run to verify the new tests fail**
+
+Run: `cd apps/pipeline && pnpm vitest run src/adapters/listings/clasificados-adapter.test.ts`
+Expected: FAIL — `deadlineAt` not in `FetchOpts`; corrupted-page test gets an (unwanted) stamp.
+
+- [ ] **Step 3: Implement**
+
+In `clasificados-adapter.ts`:
+
+(a) Add to `FetchOpts`:
+
+```ts
+  /** Optional wall-clock cutoff (epoch ms): stop issuing new fetches past it and
+   *  return whatever was collected — partial progress persists via upserts+stamps. */
+  deadlineAt?: number;
+```
+
+(b) In `fetchListings`, add a deadline check as the FIRST statement inside the
+enumeration `for` loop body, and the same check at the top of the enrichment
+`for` loop body:
+
+```ts
+      if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) break;
+```
+
+(c) Add the fingerprint helper above `enrichFromDetail` and gate the enrichment:
+
+```ts
+/**
+ * Every real Clasificados page — including legitimately sparse detail pages —
+ * carries site chrome referencing clasificadosonline assets or the detail
+ * page's own marker classes. A "successful" fetch without ANY of these is a
+ * degraded/corrupted response (e.g. a stale CDN error shell that passed
+ * looksBlocked's 500-char floor): do not stamp it, so enrichment retries.
+ */
+function looksLikeDetailPage(html: string): boolean {
+  return /arial16Black|contact-card|paramLat=|clasificadosonline/i.test(html);
+}
+```
+
+and as the first statement of `enrichFromDetail`:
+
+```ts
+  if (!looksLikeDetailPage(html ?? "")) return row;
+```
+
+- [ ] **Step 4: Run to verify green**
+
+Run: `cd apps/pipeline && pnpm vitest run src/adapters/listings/clasificados-adapter.test.ts`
+Expected: PASS — 18 previous + 5 new = 23 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add apps/pipeline/src/adapters/listings/clasificados-adapter.ts apps/pipeline/src/adapters/listings/clasificados-adapter.test.ts
+git commit -m "feat: run deadline + corrupted-page stamp guard in adapter (phase 1c hardening)"
+```
+
+---
+
 ## Task 6: `scrape.clasificados` — knownDetailIds + jsonb-merge upsert
 
 **Files:**
@@ -925,13 +1100,17 @@ Edit A — replace the known-ids query block (lines ~18–24):
     logger.log(`clasificados: ${knownDetailIds.size} ids already detail-enriched`);
 ```
 
-Edit B — the adapter call and the log line after it:
+Edit B — the adapter call and the log line after it (the deadline leaves a 2-min
+margin inside the task's `maxDuration: 600` for the ~1,117 upserts that follow;
+partial enrichment progress persists via the `detailFetchedAt` stamps, so a
+deadline-shortened run self-continues next week):
 
 ```ts
     const rows = await adapter.fetchListings({
       knownDetailIds,
       maxDetailFetches: CLASIFICADOS_MAX_DETAIL_PER_RUN,
       maxPages: CLASIFICADOS_MAX_PAGES,
+      deadlineAt: Date.now() + 480_000, // 8 min of the 10-min budget; rest for upserts
     });
     logger.log(`clasificados: ${rows.length} listings ingested (cards + bounded enrichment)`);
 ```
