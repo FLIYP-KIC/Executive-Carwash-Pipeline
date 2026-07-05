@@ -183,8 +183,27 @@ function parseBroker(root: HTMLElement): { name: string | null; phone: string | 
   return { name, phone };
 }
 
-/** Build a full ListingRow from a detail page + its results-list item. */
-export function parseDetail(html: string, item: ResultItem): ListingRow {
+/** PR bounding box — rejects obviously-wrong map pins before they reach the matcher. */
+const PR_LAT = [17.5, 18.8] as const;
+const PR_LON = [-68.0, -65.0] as const;
+
+/** Coordinates from the detail page's TomTom map iframe (params are HTML-escaped). */
+export function parseDetailCoords(html: string): { lat: number; lon: number } | null {
+  const m = html.match(/paramLat=([0-9.\-]+)(?:&|&amp;)paramLon=([0-9.\-]+)/i);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lon = Number(m[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < PR_LAT[0] || lat > PR_LAT[1] || lon < PR_LON[0] || lon > PR_LON[1]) return null;
+  return { lat, lon };
+}
+
+/**
+ * Enrich a card-derived row with detail-page data: broker, coordinates, and a
+ * detail price that overrides the card price when present. Returns a NEW row;
+ * stamps raw.detailFetchedAt so the weekly task knows this id is enriched.
+ */
+export function enrichFromDetail(row: ListingRow, html: string): ListingRow {
   const root = parse(html ?? "");
   let priceText: string | null = null;
   for (const s of root.querySelectorAll("span.arial16Black")) {
@@ -195,23 +214,20 @@ export function parseDetail(html: string, item: ResultItem): ListingRow {
     }
   }
   const broker = parseBroker(root);
+  const coords = parseDetailCoords(html);
+  const detailPrice = parsePrice(priceText);
   return {
-    source: "clasificados",
-    sourceId: item.id,
-    sourceUrl: item.url,
-    askingPrice: parsePrice(priceText),
-    listingTitle: item.title || null,
-    listingAddress: item.title ? `${item.title}, Puerto Rico` : null,
-    areaM2Listed: parseAreaMcFromTitle(item.title),
+    ...row,
+    askingPrice: detailPrice ?? row.askingPrice,
     brokerName: broker.name,
     brokerPhone: broker.phone,
-    listingStatus: "active",
     raw: {
-      id: item.id,
-      title: item.title,
-      priceText,
-      brokerName: broker.name,
-      brokerPhone: broker.phone,
+      ...(row.raw as Record<string, unknown>),
+      ...(priceText ? { priceText } : {}),
+      ...(broker.name ? { brokerName: broker.name } : {}),
+      ...(broker.phone ? { brokerPhone: broker.phone } : {}),
+      ...(coords ? { lat: coords.lat, lon: coords.lon } : {}),
+      detailFetchedAt: new Date().toISOString(),
     },
   };
 }

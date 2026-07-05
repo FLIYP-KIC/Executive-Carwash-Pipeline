@@ -8,7 +8,6 @@ import {
   detailUrl,
   parseTotal,
   parseResultsPage,
-  parseDetail,
   cardToListingRow,
   enrichFromDetail,
   ClasificadosAdapter,
@@ -141,24 +140,53 @@ describe("cardToListingRow", () => {
   });
 });
 
-describe("parseDetail", () => {
-  it("builds a ListingRow with price, broker, and composed address", () => {
-    const item = {
-      id: "4803474",
-      url: detailUrl("4803474"),
-      title: "Lote Comercial, 6,477 MC en Rexville, Bayamón",
-    };
-    const row = parseDetail(DETAIL, item);
-    expect(row.source).toBe("clasificados");
-    expect(row.sourceId).toBe("4803474");
-    expect(row.sourceUrl).toBe(item.url);
-    expect(row.askingPrice).toBe(325000);
-    expect(row.listingTitle).toBe(item.title);
-    expect(row.listingAddress).toBe("Lote Comercial, 6,477 MC en Rexville, Bayamón, Puerto Rico");
-    expect(row.areaM2Listed).toBe(6477); // "6,477 MC" -> 6477 m²
+describe("enrichFromDetail", () => {
+  const baseItem = {
+    id: "4803474",
+    url: detailUrl("4803474"),
+    title: "Lote Comercial, 6,477 MC en Rexville, Bayamón",
+    cardPriceText: "$999",
+    barrio: "Urbanizacion-Rexville",
+    municipio: "Bayamón",
+  };
+
+  it("adds broker, coordinates, detail price override, and the detailFetchedAt stamp", () => {
+    const cardRow = cardToListingRow(baseItem);
+    const row = enrichFromDetail(cardRow, DETAIL);
+    expect(row.askingPrice).toBe(325000); // detail price overrides the card's $999
     expect(row.brokerName).toBe("Ricardo Cofiño y Asociados");
     expect(row.brokerPhone).toBe("(787) 942-3689");
-    expect(row.listingStatus).toBe("active");
+    // card-derived fields survive enrichment
+    expect(row.listingAddress).toBe("Urbanizacion Rexville, Bayamón, Puerto Rico");
+    expect(row.areaM2Listed).toBe(6477);
+    const raw = row.raw as Record<string, unknown>;
+    expect(raw.lat).toBe(18.41361);
+    expect(raw.lon).toBe(-66.05167);
+    expect(typeof raw.detailFetchedAt).toBe("string");
+    expect(raw.barrio).toBe("Urbanizacion-Rexville"); // card raw keys preserved
+    // original row not mutated (immutability)
+    expect((cardRow.raw as Record<string, unknown>).detailFetchedAt).toBeUndefined();
+    expect(cardRow.brokerName).toBeNull();
+  });
+
+  it("keeps the card price when the detail page has none, and tolerates missing coords/broker", () => {
+    const cardRow = cardToListingRow({ ...baseItem, cardPriceText: "$110,000" });
+    const row = enrichFromDetail(cardRow, "<html><body>nothing useful</body></html>");
+    expect(row.askingPrice).toBe(110000);
+    expect(row.brokerName).toBeNull();
+    const raw = row.raw as Record<string, unknown>;
+    expect(raw.lat).toBeUndefined();
+    expect(raw.lon).toBeUndefined();
+    expect(typeof raw.detailFetchedAt).toBe("string"); // stamped even when sparse: we DID fetch it
+  });
+
+  it("rejects out-of-Puerto-Rico coordinates", () => {
+    const cardRow = cardToListingRow(baseItem);
+    const bogus = `<iframe src="/tomtom-sdk/tomtommapt21.asp?paramRad=1.5&amp;paramLat=40.7&amp;paramLon=-74.0&amp;paramZoom=14"></iframe>`;
+    const row = enrichFromDetail(cardRow, bogus);
+    const raw = row.raw as Record<string, unknown>;
+    expect(raw.lat).toBeUndefined();
+    expect(raw.lon).toBeUndefined();
   });
 });
 
