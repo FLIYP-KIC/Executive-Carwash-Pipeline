@@ -62,6 +62,7 @@ export const scrapeClasificados = task({
             listingAddress: r.listingAddress,
             areaM2Listed: r.areaM2Listed?.toString(),
             brokerName: r.brokerName,
+            brokerPhone: r.brokerPhone,
             listingStatus: r.listingStatus,
             raw: r.raw,
             lastSeenAt: now,

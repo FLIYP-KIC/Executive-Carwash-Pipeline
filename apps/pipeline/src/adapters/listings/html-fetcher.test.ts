@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
-import { decodeWindows1252, looksBlocked, withFallback, FetchBlockedError, type HtmlFetcher } from "./html-fetcher";
+import {
+  decodeWindows1252,
+  looksBlocked,
+  withFallback,
+  plainFetchHtml,
+  FetchBlockedError,
+  type HtmlFetcher,
+} from "./html-fetcher";
 
 describe("decodeWindows1252", () => {
   it("decodes windows-1252 bytes (ñ, í) to UTF-8 string", () => {
@@ -7,6 +14,23 @@ describe("decodeWindows1252", () => {
     const bytes = new Uint8Array([0x42, 0x61, 0x79, 0x61, 0x6d, 0xf3, 0x6e]); // "Bayamón"
     expect(decodeWindows1252(bytes.buffer)).toBe("Bayamón");
   });
+});
+
+describe("plainFetchHtml", () => {
+  it("aborts instead of hanging forever when a request exceeds the timeout", async () => {
+    const fetchMock = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new Error("The operation was aborted"));
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(plainFetchHtml("http://example.com", 20)).rejects.toThrow();
+
+    vi.unstubAllGlobals();
+  }, 1000);
 });
 
 describe("looksBlocked", () => {
