@@ -8,6 +8,7 @@ import { scrapeAuctionsSource } from "../callable/scrape-auctions-source.js";
 import { matchAuctionToParcel } from "../callable/match-auction-to-parcel.js";
 import { discoverPotMunicipio } from "../callable/discover-pot-municipio.js";
 import { scrapeCrexiApify } from "../callable/scrape-crexi-apify.js";
+import { scrapeClasificados } from "../callable/scrape-clasificados.js";
 
 // "crexi" now flows through scrape.crexi-apify (Apify lane); kept out of this
 // legacy FireCrawl-stub path to avoid double-scraping / duplicate rows.
@@ -35,6 +36,9 @@ export const weeklyMarket = schedules.task({
       if (dayOfMonth <= 7) {
         await scrapeCrexiApify.triggerAndWait(undefined, { idempotencyKey: `crexi-apify-${day}` });
       }
+
+      // Clasificados commercial (free plain-fetch lane) — runs every week.
+      await scrapeClasificados.triggerAndWait(undefined, { idempotencyKey: `clasificados-${day}` });
 
       await matchListingToParcel.triggerAndWait(undefined, { idempotencyKey: `match-listings-${day}` });
 
