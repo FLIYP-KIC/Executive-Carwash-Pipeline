@@ -1017,16 +1017,26 @@ Mirror the Task 5 matcher logic (this is the operator twin — it must not burn 
 
 (and delete the old `const point = await geo.geocode(l.address); if (!point) {...}` block it replaces). 4. Include `usedCoords` in the MATCHED log line: `` console.error(`  MATCHED → ${n.catastro} (${Math.round(n.dist_m)}m, conf ${confidence}${usedCoords ? ", via coords" : ""}) | ${l.title ?? l.address}`); `` The operator script intentionally does NOT write miss stamps (read-mostly diagnostics; stamping is the prod task's job).
 
-- [ ] **Step 3: Full verification**
+- [ ] **Step 3: Bring the operator scripts under typecheck (closes a discovered blind spot)**
 
-Run: `pnpm --filter @cw/pipeline typecheck` — expect CLEAN across the whole package now.
-Run: `cd apps/pipeline && pnpm vitest run` — expect all test files green (~42 files; count grows by the new cases, no failures), including untouched `schedule-budget.test.ts` (still 8 files / 10 cap).
+`apps/pipeline/tsconfig.json` currently has `"include": ["src/**/*", "trigger.config.ts"]` — the `scripts/` directory was never type-checked (discovered during Task 1–3 execution). Since this task's verification depends on typecheck catching stale references in these scripts, extend the include:
 
-- [ ] **Step 4: Commit**
+```json
+  "include": ["src/**/*", "scripts/**/*.ts", "trigger.config.ts"]
+```
+
+If this surfaces pre-existing type errors in `verify-crexi.ts` / `match-crexi.ts` (previously invisible), fix them minimally (they use the same patterns as the clasificados scripts; expect at most small nullability nits). If anything surfaced is non-trivial, report it rather than papering over.
+
+- [ ] **Step 4: Full verification**
+
+Run: `pnpm --filter @cw/pipeline typecheck` — expect CLEAN across the whole package now, INCLUDING `scripts/`.
+Run: `cd apps/pipeline && pnpm vitest run` — expect all test files green (~43 files; count grows by the new cases, no failures), including untouched `schedule-budget.test.ts` (still 8 files / 10 cap).
+
+- [ ] **Step 5: Commit**
 
 ```bash
-git add apps/pipeline/scripts/verify-clasificados.ts apps/pipeline/scripts/match-clasificados.ts
-git commit -m "chore: operator scripts — card-first + coords parity (phase 1c)"
+git add apps/pipeline/scripts/verify-clasificados.ts apps/pipeline/scripts/match-clasificados.ts apps/pipeline/tsconfig.json
+git commit -m "chore: operator scripts — card-first + coords parity; typecheck scripts/ (phase 1c)"
 ```
 
 ---
@@ -1073,3 +1083,8 @@ EOF
 **Placeholder scan:** all code complete; fixture assertions use values triple-verified in the 1C spike (30 cards; 4869682/$110,000/Sector-Mariano Colon/Coamo; coords 18.41361,-66.05167; broker Ricardo Cofiño y Asociados).
 
 **Type consistency:** `ResultItem` (Task 1) is consumed by `cardToListingRow` (Task 1), `enrichFromDetail(row, html)` (Task 2), and `fetchListings` (Task 3). `FetchOpts.knownDetailIds` (Task 3) used in Task 6 + Task 7. `extractCoords`/`isGeocodeMissFresh` (Task 4) used in Task 5 + Task 7 Step 2. `parseDetail` is deleted in Task 2 and nothing references it after Task 7 (verify-clasificados used `fetchListings`, match-crexi never used it). Import-suffix conventions stated per directory in the header and repeated at point of use.
+
+**Corrections (2026-07-05, during Task 1–3 execution):**
+1. **`parse()` needs `{ parseNoneClosedTags: true }`** — the plan's literal `parse(html ?? "")` made `closestTd` return `null` for all 30 real-fixture cards: node-html-parser 6.1.13's default error-recovery on this page's malformed legacy markup (a stray unmatched `</font>`) flattens the grid into ~1,440 siblings under `<html>`, disconnecting title anchors from their card's price/barrio/municipality cells. The implementer bisected the cause and fixed it with the parse option — verified byte-exact against every hardcoded plan assertion (no expected value changed) and against the detail page, bare-card, and synthetic fixtures. Fix-over-block was the right call here because the plan's expected values all held; only the parser configuration was wrong.
+2. **Task 2's Step 4 claim was false** — it said the old `fetchListings` "doesn't call `parseDetail` directly"; it does. Deleting `parseDetail` in Task 2 leaves commit `ffda061` non-compiling in isolation (repaired immediately by Task 3's rewrite). Tasks 2+3 must be treated as one unit; do not cherry-pick `ffda061` alone.
+3. **`scripts/` was never type-checked** — `tsconfig.json` included only `src/**/*`, so the plan's claim that typecheck would flag the two operator scripts was wrong (only `scrape-clasificados.ts` surfaced). Task 7 Step 3 now extends the tsconfig include so the scripts are permanently under typecheck.
