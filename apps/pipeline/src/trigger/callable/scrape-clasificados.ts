@@ -15,23 +15,27 @@ export const scrapeClasificados = task({
   retry: slowRetry,
   maxDuration: 600, // enumeration pages + capped detail fetches, ~1s apart
   run: async () => {
-    // Skip ids already stored so we only spend detail fetches on new listings.
+    // Only ids already detail-enriched are skipped by the detail pass; every
+    // enumerated card still refreshes weekly (price/address/lastSeenAt).
     const existing = await db
       .selectDistinct({ sourceId: listings.sourceId })
       .from(listings)
-      .where(sql`${listings.source} = 'clasificados'`);
-    const knownIds = new Set(existing.map((r) => r.sourceId));
-    logger.log(`clasificados: ${knownIds.size} ids already stored`);
+      .where(
+        sql`${listings.source} = 'clasificados' AND jsonb_exists(${listings.raw}, 'detailFetchedAt')`
+      );
+    const knownDetailIds = new Set(existing.map((r) => r.sourceId));
+    logger.log(`clasificados: ${knownDetailIds.size} ids already detail-enriched`);
 
     const adapter = new ClasificadosAdapter(defaultClasificadosFetcher(), undefined, (url, err) =>
       logger.warn(`clasificados: fetch failed, skipping`, { url, err: String(err) })
     );
     const rows = await adapter.fetchListings({
-      knownIds,
+      knownDetailIds,
       maxDetailFetches: CLASIFICADOS_MAX_DETAIL_PER_RUN,
       maxPages: CLASIFICADOS_MAX_PAGES,
+      deadlineAt: Date.now() + 480_000, // 8 min of the 10-min budget; rest for upserts
     });
-    logger.log(`clasificados: ${rows.length} new listings enriched`);
+    logger.log(`clasificados: ${rows.length} listings ingested (cards + bounded enrichment)`);
 
     const now = new Date();
     let upserted = 0;
@@ -64,7 +68,7 @@ export const scrapeClasificados = task({
             brokerName: r.brokerName,
             brokerPhone: r.brokerPhone,
             listingStatus: r.listingStatus,
-            raw: r.raw,
+            raw: sql`${listings.raw} || ${JSON.stringify(r.raw)}::jsonb`,
             lastSeenAt: now,
           },
         });
