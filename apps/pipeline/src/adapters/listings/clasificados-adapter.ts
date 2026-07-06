@@ -199,11 +199,23 @@ export function parseDetailCoords(html: string): { lat: number; lon: number } | 
 }
 
 /**
+ * Every real Clasificados page — including legitimately sparse detail pages —
+ * carries site chrome referencing clasificadosonline assets or the detail
+ * page's own marker classes. A "successful" fetch without ANY of these is a
+ * degraded/corrupted response (e.g. a stale CDN error shell that passed
+ * looksBlocked's 500-char floor): do not stamp it, so enrichment retries.
+ */
+function looksLikeDetailPage(html: string): boolean {
+  return /arial16Black|contact-card|paramLat=|clasificadosonline/i.test(html);
+}
+
+/**
  * Enrich a card-derived row with detail-page data: broker, coordinates, and a
  * detail price that overrides the card price when present. Returns a NEW row;
  * stamps raw.detailFetchedAt so the weekly task knows this id is enriched.
  */
 export function enrichFromDetail(row: ListingRow, html: string): ListingRow {
+  if (!looksLikeDetailPage(html ?? "")) return row;
   const root = parse(html ?? "");
   let priceText: string | null = null;
   for (const s of root.querySelectorAll("span.arial16Black")) {
@@ -237,6 +249,9 @@ export interface FetchOpts {
   knownDetailIds: Set<string>;
   maxDetailFetches: number;
   maxPages: number;
+  /** Optional wall-clock cutoff (epoch ms): stop issuing new fetches past it and
+   *  return whatever was collected — partial progress persists via upserts+stamps. */
+  deadlineAt?: number;
 }
 
 export type FetchErrorHandler = (url: string, err: unknown) => void;
@@ -254,6 +269,7 @@ export class ClasificadosAdapter {
     let total: number | null = null;
 
     for (let page = 0; page < opts.maxPages; page++) {
+      if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) break;
       const offset = page * CLASIFICADOS_PAGE_SIZE;
       const url = resultsUrl(offset);
       let html: string;
@@ -289,6 +305,7 @@ export class ClasificadosAdapter {
       .slice(0, opts.maxDetailFetches);
 
     for (const it of fresh) {
+      if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) break;
       try {
         const html = await this.fetchHtml(it.url);
         byId.set(it.id, enrichFromDetail(byId.get(it.id)!, html));

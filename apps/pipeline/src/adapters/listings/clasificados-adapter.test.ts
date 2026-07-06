@@ -171,7 +171,10 @@ describe("enrichFromDetail", () => {
 
   it("keeps the card price when the detail page has none, and tolerates missing coords/broker", () => {
     const cardRow = cardToListingRow({ ...baseItem, cardPriceText: "$110,000" });
-    const row = enrichFromDetail(cardRow, "<html><body>nothing useful</body></html>");
+    const row = enrichFromDetail(
+      cardRow,
+      `<html><body><img src="https://imgcache.clasificadosonline.com/x.png" /> nothing useful</body></html>`
+    );
     expect(row.askingPrice).toBe(110000);
     expect(row.brokerName).toBeNull();
     const raw = row.raw as Record<string, unknown>;
@@ -320,5 +323,92 @@ describe("ClasificadosAdapter.fetchListings", () => {
     expect(rows[0].askingPrice).toBe(75000); // detail-enriched despite pagination failure
     expect(errors).toHaveLength(1);
     expect(errors[0].url).toContain("UDREComListing.asp");
+  });
+
+  it("dedupes an id that appears on two different result pages", async () => {
+    const fetchHtml = vi.fn(async (url: string) => {
+      if (url.includes("UDREComListing.asp")) {
+        const off = Number(new URL(url).searchParams.get("offset"));
+        // id "222" appears on BOTH pages (offset drift during scrape)
+        return off === 0
+          ? resultsHtml([["111", "M"], ["222", "M"]], 60)
+          : resultsHtml([["222", "M"], ["333", "M"]], 60);
+      }
+      return detailHtml("$10,000");
+    });
+    const adapter = new ClasificadosAdapter(fetchHtml, 0);
+    const rows = await adapter.fetchListings({ knownDetailIds: new Set(), maxDetailFetches: 0, maxPages: 10 });
+    expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]); // no duplicate 222
+  });
+
+  it("stays bounded by maxPages when the total footer is missing", async () => {
+    const seenOffsets: number[] = [];
+    const fetchHtml = vi.fn(async (url: string) => {
+      const off = Number(new URL(url).searchParams.get("offset"));
+      seenOffsets.push(off);
+      // no "N de TOTAL" footer at all; fresh ids every page -> only maxPages stops it
+      return `<html><body><table><tr>${anchor(String(off + 1), "M")}</tr></table></body></html>`;
+    });
+    const adapter = new ClasificadosAdapter(fetchHtml, 0);
+    await adapter.fetchListings({ knownDetailIds: new Set(), maxDetailFetches: 0, maxPages: 3 });
+    expect(seenOffsets).toEqual([0, 30, 60]); // exactly maxPages fetches
+  });
+
+  it("stops issuing fetches once deadlineAt passes but returns everything collected", async () => {
+    const t0 = Date.now();
+    // Date.now sequence: enumeration page-0 check (t0), detail #1 check (t0),
+    // detail #2 check (past deadline) -> stop before fetching #2.
+    const nowSpy = vi
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(t0) // enumeration loop check, page 0
+      .mockReturnValueOnce(t0) // enrichment loop check, item 1
+      .mockReturnValue(t0 + 10_000); // all later checks: past deadline
+    try {
+      const pageHtml = resultsHtml([["111", "X"], ["222", "Y"], ["333", "Z"]], 3);
+      const fetchHtml = vi.fn(async (url: string) =>
+        url.includes("UDREComListing.asp") ? pageHtml : detailHtml("$88,000"),
+      );
+      const adapter = new ClasificadosAdapter(fetchHtml, 0);
+      const rows = await adapter.fetchListings({
+        knownDetailIds: new Set(),
+        maxDetailFetches: 10,
+        maxPages: 10,
+        deadlineAt: t0 + 5_000,
+      });
+      // all card rows returned; only item 1 got enriched before the deadline
+      expect(rows.map((r) => r.sourceId)).toEqual(["111", "222", "333"]);
+      expect(rows.filter((r) => (r.raw as Record<string, unknown>).detailFetchedAt)).toHaveLength(1);
+      expect(fetchHtml).toHaveBeenCalledTimes(2); // 1 results page + 1 detail
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+});
+
+describe("enrichFromDetail stamp guard", () => {
+  const item = {
+    id: "5",
+    url: detailUrl("5"),
+    title: "T",
+    cardPriceText: "$70,000",
+    barrio: "Sector-X",
+    municipio: "Ponce",
+  };
+
+  it("does NOT stamp a substantial-but-corrupted page (no site fingerprint) so it retries next run", () => {
+    const cardRow = cardToListingRow(item);
+    const corrupted = `<html><body>${"lorem ipsum ".repeat(60)}</body></html>`; // >500 chars, passes looksBlocked
+    const row = enrichFromDetail(cardRow, corrupted);
+    expect(row).toEqual(cardRow); // unchanged: no stamp, card data intact
+  });
+
+  it("DOES stamp a sparse-but-real page (site fingerprint present, no price/broker/coords)", () => {
+    const cardRow = cardToListingRow(item);
+    const sparseReal = `<html><body>
+      <img src="https://imgcache.clasificadosonline.com/UDClasMedia/l/col-logo.png" />
+      ${"filler ".repeat(80)}</body></html>`;
+    const row = enrichFromDetail(cardRow, sparseReal);
+    expect((row.raw as Record<string, unknown>).detailFetchedAt).toBeDefined();
+    expect(row.askingPrice).toBe(70000); // card price kept
   });
 });
