@@ -13,7 +13,7 @@ import { slowRetry } from "../retry-policies";
 export const scrapeClasificados = task({
   id: "scrape.clasificados",
   retry: slowRetry,
-  maxDuration: 600, // enumeration pages + capped detail fetches, ~1s apart
+  maxDuration: 600, // 10-min budget: fetches stop at the 8-min deadlineAt below; rest covers the ~1,117 sequential upserts
   run: async () => {
     // Only ids already detail-enriched are skipped by the detail pass; every
     // enumerated card still refreshes weekly (price/address/lastSeenAt).
