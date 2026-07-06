@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { scoreMatch } from "./listing-matcher";
+import { scoreMatch, extractCoords, isGeocodeMissFresh } from "./listing-matcher";
 
 describe("scoreMatch", () => {
   it("high confidence when very close and area agrees", () => {
@@ -16,8 +16,6 @@ describe("scoreMatch", () => {
     expect(scoreMatch({ distanceM: 1000, listingAreaM2: 5000, parcelAreaM2: 5000 })).toBe(0);
   });
 });
-
-import { extractCoords, isGeocodeMissFresh } from "./listing-matcher";
 
 describe("extractCoords", () => {
   it("returns lat/lon from raw when both are finite numbers in PR bounds", () => {
@@ -42,5 +40,11 @@ describe("isGeocodeMissFresh", () => {
     expect(isGeocodeMissFresh({}, now)).toBe(false);
     expect(isGeocodeMissFresh(null, now)).toBe(false);
     expect(isGeocodeMissFresh({ geocodeMissAt: "garbage" }, now)).toBe(false);
+  });
+  it("boundary: fresh just inside the 30-day window, stale at exactly 30 days", () => {
+    // 1 second inside the window (29d 23h 59m 59s old) -> still fresh
+    expect(isGeocodeMissFresh({ geocodeMissAt: "2026-06-10T00:00:01Z" }, now)).toBe(true);
+    // exactly 30 days old -> stale (strict < comparison)
+    expect(isGeocodeMissFresh({ geocodeMissAt: "2026-06-10T00:00:00Z" }, now)).toBe(false);
   });
 });

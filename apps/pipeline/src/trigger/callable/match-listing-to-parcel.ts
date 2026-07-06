@@ -21,6 +21,13 @@ export const matchListingToParcel = task({
   id: "match.listing-to-parcel",
   queue: placesQueue, // shares Google quota with Places
   retry: standardRetry,
+  // First post-1C run processes the full unmatched backlog (~1,117 rows):
+  // ~200 coords rows (PostGIS only, ~50ms) + ~900 geocodes (~300-600ms each)
+  // + per-row stamp/match UPDATEs ≈ 6-12 min. Global default is 600s; give 2x
+  // the nominal estimate (same pattern as score.compute-batch). Timeouts are
+  // safe regardless — matched/stamped rows are excluded on retry, so attempts
+  // resume where the last one died — but they waste attempts and backoff time.
+  maxDuration: 1200,
   run: async () => {
     const apiKey = process.env.GOOGLE_PLACES_API_KEY ?? process.env.GOOGLE_API_KEY_BACKUP;
     if (!apiKey) throw new Error("No Google API key for geocoding");
