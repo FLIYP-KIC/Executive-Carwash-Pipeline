@@ -9,6 +9,7 @@ import { ParcelMiniMap } from "@/components/parcel-detail/parcel-mini-map";
 import { NotesThread, type Note } from "@/components/parcel-detail/notes-thread";
 import { TagChips } from "@/components/parcel-detail/tag-chips";
 import { DdControl } from "@/components/parcel-detail/dd-control";
+import { ParcelListingsCard, type ParcelListing } from "@/components/parcel-detail/listings-card";
 
 interface ParcelDetail {
   parcel: {
@@ -46,7 +47,7 @@ export default async function ParcelDetailPage({
   if (!detail || !detail.parcel) notFound();
   const p = detail.parcel;
 
-  const [notesRes, tagsRes, ddRes, occRes] = await Promise.all([
+  const [notesRes, tagsRes, ddRes, occRes, listingsRes] = await Promise.all([
     supabase
       .from("parcel_notes")
       .select("id, author, body, created_at")
@@ -67,11 +68,20 @@ export default async function ParcelDetailPage({
       )
       .eq("catastro", catastro)
       .maybeSingle(),
+    supabase
+      .from("listings")
+      .select(
+        "id, source, listing_title, source_url, asking_price, broker_name, broker_phone, match_confidence, listing_status, last_seen_at"
+      )
+      .eq("matched_catastro", catastro)
+      .eq("listing_status", "active")
+      .order("last_seen_at", { ascending: false }),
   ]);
   const notes = (notesRes.data ?? []) as Note[];
   const tags = (tagsRes.data ?? []).map((t) => t.tag);
   const currentStage = ddRes.data?.[0]?.stage ?? null;
   const occ = occRes.data ?? null;
+  const parcelListings = (listingsRes.data ?? []) as ParcelListing[];
 
   const fmt = (n: number | null | undefined, prefix = "") =>
     n == null ? "—" : `${prefix}${Number(n).toLocaleString()}`;
@@ -136,6 +146,7 @@ export default async function ParcelDetailPage({
             buildingCount={occ?.building_count ?? null}
             hasNearbyBusiness={occ?.has_nearby_business ?? null}
           />
+          <ParcelListingsCard listings={parcelListings} />
         </div>
       </div>
 
