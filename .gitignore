@@ -11,3 +11,6 @@ dist/
 .trigger/
 coverage/
 *.tsbuildinfo
+
+# git worktrees for parallel branch work
+.worktrees/
