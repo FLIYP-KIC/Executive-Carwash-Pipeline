@@ -44,6 +44,22 @@ export interface ResultItem {
   id: string;
   url: string;
   title: string;
+  /** Structured price from the card's price span (e.g. "$110,000"); null when the card has none. */
+  cardPriceText: string | null;
+  /** Barrio/sector label from the card's UDREListingCOBarrio link (e.g. "Sector-Mariano Colon"). */
+  barrio: string | null;
+  /** Municipality from the card's RESPueblos link href (machine-readable, e.g. "Toa Baja - Levittown"). */
+  municipio: string | null;
+}
+
+/** Walk up to the enclosing <td> that lays out one listing card. */
+function closestTd(el: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el;
+  for (let i = 0; i < 6 && cur; i++) {
+    if (cur.tagName === "TD") return cur;
+    cur = cur.parentNode as HTMLElement | null;
+  }
+  return null;
 }
 
 /**
@@ -52,9 +68,21 @@ export interface ResultItem {
  * latter is a "featured + recommended elsewhere" widget unrelated to `offset`
  * pagination (confirmed: `Tahoma15blacknound` yields exactly 30 matches per
  * page, aligning with the "30 de 1110" footer; see spec Risks section).
+ *
+ * Each card's enclosing <td> also carries structured price, barrio, and
+ * municipality links (verified 30/30 on the committed fixture AND live at
+ * offsets 0 and 300 — see the 1C spec's spike findings).
+ *
+ * `parseNoneClosedTags` is required: the live results page has unmatched
+ * closing tags (e.g. a stray `</font>` before `</a></td>` in an adjacent
+ * image cell) that otherwise make node-html-parser's default recovery pop
+ * the tree all the way back to `<html>`, flattening every card's title
+ * anchor to a sibling of the document root instead of a `<td>` descendant —
+ * verified against the real fixture: without this option, `closestTd`
+ * resolves to null for all 30/30 cards.
  */
 export function parseResultsPage(html: string): ResultItem[] {
-  const root = parse(html ?? "");
+  const root = parse(html ?? "", { parseNoneClosedTags: true });
   const seen = new Set<string>();
   const items: ResultItem[] = [];
   for (const a of root.querySelectorAll("a.Tahoma15blacknound")) {
@@ -64,9 +92,76 @@ export function parseResultsPage(html: string): ResultItem[] {
     const id = m[1];
     if (seen.has(id)) continue;
     seen.add(id);
-    items.push({ id, url: detailUrl(id), title: a.text.trim() });
+
+    let cardPriceText: string | null = null;
+    let barrio: string | null = null;
+    let municipio: string | null = null;
+    const td = closestTd(a);
+    if (td) {
+      for (const s of td.querySelectorAll("span.tahoma14hbluenoUnder")) {
+        const t = s.text.trim();
+        if (/^\$[\d,]+$/.test(t)) {
+          cardPriceText = t;
+          break;
+        }
+      }
+      for (const link of td.querySelectorAll("a")) {
+        const h = link.getAttribute("href") ?? "";
+        if (barrio === null && /UDREListingCOBarrio\.asp\?ID=\d+/i.test(h)) {
+          barrio = link.text.trim() || null;
+        }
+        const mm = h.match(/RESPueblos=([^"&]+)/i);
+        if (municipio === null && mm) {
+          try {
+            municipio = decodeURIComponent(mm[1]).trim() || null;
+          } catch {
+            municipio = mm[1].trim() || null;
+          }
+        }
+        if (barrio !== null && municipio !== null) break;
+      }
+    }
+
+    items.push({ id, url: detailUrl(id), title: a.text.trim(), cardPriceText, barrio, municipio });
   }
   return items;
+}
+
+/** "Sector-Mariano Colon" -> "Sector Mariano Colon" (first hyphen only; geocodes naturally). */
+function normalizeBarrio(barrio: string): string {
+  return barrio.replace("-", " ").replace(/\s+/g, " ").trim();
+}
+
+/** Card-only ListingRow: every enumerated listing lands with a geocodable address. */
+export function cardToListingRow(item: ResultItem): ListingRow {
+  const parts: string[] = [];
+  if (item.barrio) parts.push(normalizeBarrio(item.barrio));
+  if (item.municipio) parts.push(item.municipio);
+  const listingAddress =
+    parts.length > 0
+      ? `${parts.join(", ")}, Puerto Rico`
+      : item.title
+        ? `${item.title}, Puerto Rico`
+        : null;
+  return {
+    source: "clasificados",
+    sourceId: item.id,
+    sourceUrl: item.url,
+    askingPrice: parsePrice(item.cardPriceText),
+    listingTitle: item.title || null,
+    listingAddress,
+    areaM2Listed: parseAreaMcFromTitle(item.title),
+    brokerName: null,
+    brokerPhone: null,
+    listingStatus: "active",
+    raw: {
+      id: item.id,
+      title: item.title,
+      cardPriceText: item.cardPriceText,
+      barrio: item.barrio,
+      municipio: item.municipio,
+    },
+  };
 }
 
 /** "6,477 MC" (metros cuadrados) in the title -> m². */
@@ -88,8 +183,39 @@ function parseBroker(root: HTMLElement): { name: string | null; phone: string | 
   return { name, phone };
 }
 
-/** Build a full ListingRow from a detail page + its results-list item. */
-export function parseDetail(html: string, item: ResultItem): ListingRow {
+/** PR bounding box — rejects obviously-wrong map pins before they reach the matcher. */
+const PR_LAT = [17.5, 18.8] as const;
+const PR_LON = [-68.0, -65.0] as const;
+
+/** Coordinates from the detail page's TomTom map iframe (params are HTML-escaped). */
+export function parseDetailCoords(html: string): { lat: number; lon: number } | null {
+  const m = html.match(/paramLat=([0-9.\-]+)(?:&|&amp;)paramLon=([0-9.\-]+)/i);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lon = Number(m[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < PR_LAT[0] || lat > PR_LAT[1] || lon < PR_LON[0] || lon > PR_LON[1]) return null;
+  return { lat, lon };
+}
+
+/**
+ * Every real Clasificados page — including legitimately sparse detail pages —
+ * carries site chrome referencing clasificadosonline assets or the detail
+ * page's own marker classes. A "successful" fetch without ANY of these is a
+ * degraded/corrupted response (e.g. a stale CDN error shell that passed
+ * looksBlocked's 500-char floor): do not stamp it, so enrichment retries.
+ */
+function looksLikeDetailPage(html: string): boolean {
+  return /arial16Black|contact-card|paramLat=|clasificadosonline/i.test(html);
+}
+
+/**
+ * Enrich a card-derived row with detail-page data: broker, coordinates, and a
+ * detail price that overrides the card price when present. Returns a NEW row;
+ * stamps raw.detailFetchedAt so the weekly task knows this id is enriched.
+ */
+export function enrichFromDetail(row: ListingRow, html: string): ListingRow {
+  if (!looksLikeDetailPage(html ?? "")) return row;
   const root = parse(html ?? "");
   let priceText: string | null = null;
   for (const s of root.querySelectorAll("span.arial16Black")) {
@@ -100,31 +226,32 @@ export function parseDetail(html: string, item: ResultItem): ListingRow {
     }
   }
   const broker = parseBroker(root);
+  const coords = parseDetailCoords(html);
+  const detailPrice = parsePrice(priceText);
   return {
-    source: "clasificados",
-    sourceId: item.id,
-    sourceUrl: item.url,
-    askingPrice: parsePrice(priceText),
-    listingTitle: item.title || null,
-    listingAddress: item.title ? `${item.title}, Puerto Rico` : null,
-    areaM2Listed: parseAreaMcFromTitle(item.title),
+    ...row,
+    askingPrice: detailPrice ?? row.askingPrice,
     brokerName: broker.name,
     brokerPhone: broker.phone,
-    listingStatus: "active",
     raw: {
-      id: item.id,
-      title: item.title,
-      priceText,
-      brokerName: broker.name,
-      brokerPhone: broker.phone,
+      ...(row.raw as Record<string, unknown>),
+      ...(priceText ? { priceText } : {}),
+      ...(broker.name ? { brokerName: broker.name } : {}),
+      ...(broker.phone ? { brokerPhone: broker.phone } : {}),
+      ...(coords ? { lat: coords.lat, lon: coords.lon } : {}),
+      detailFetchedAt: new Date().toISOString(),
     },
   };
 }
 
 export interface FetchOpts {
-  knownIds: Set<string>;
+  /** Ids already detail-enriched (raw.detailFetchedAt present) — card-refreshed only. */
+  knownDetailIds: Set<string>;
   maxDetailFetches: number;
   maxPages: number;
+  /** Optional wall-clock cutoff (epoch ms): stop issuing new fetches past it and
+   *  return whatever was collected — partial progress persists via upserts+stamps. */
+  deadlineAt?: number;
 }
 
 export type FetchErrorHandler = (url: string, err: unknown) => void;
@@ -142,6 +269,7 @@ export class ClasificadosAdapter {
     let total: number | null = null;
 
     for (let page = 0; page < opts.maxPages; page++) {
+      if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) break;
       const offset = page * CLASIFICADOS_PAGE_SIZE;
       const url = resultsUrl(offset);
       let html: string;
@@ -167,21 +295,26 @@ export class ClasificadosAdapter {
       await this.sleep();
     }
 
+    // Card-first: EVERY enumerated listing becomes a row (full-inventory ingest).
+    const byId = new Map<string, ListingRow>();
+    for (const it of collected) byId.set(it.id, cardToListingRow(it));
+
+    // Bounded second pass: detail-enrich only ids not yet enriched.
     const fresh = collected
-      .filter((it) => !opts.knownIds.has(it.id))
+      .filter((it) => !opts.knownDetailIds.has(it.id))
       .slice(0, opts.maxDetailFetches);
 
-    const rows: ListingRow[] = [];
     for (const it of fresh) {
+      if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) break;
       try {
         const html = await this.fetchHtml(it.url);
-        rows.push(parseDetail(html, it));
+        byId.set(it.id, enrichFromDetail(byId.get(it.id)!, html));
       } catch (err) {
-        this.onFetchError(it.url, err); // one bad listing skips, run continues
+        this.onFetchError(it.url, err); // card row survives; enrichment retries a future run
       }
       await this.sleep();
     }
-    return rows;
+    return [...byId.values()];
   }
 
   private sleep(): Promise<void> {

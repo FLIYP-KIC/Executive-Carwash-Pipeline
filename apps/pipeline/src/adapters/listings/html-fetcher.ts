@@ -22,9 +22,16 @@ export function decodeWindows1252(buf: ArrayBuffer | Uint8Array): string {
   return new TextDecoder("windows-1252").decode(buf);
 }
 
+/** Default per-request cap; legacy server-rendered sites can hang without ever erroring. */
+const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
+
 /** Plain fetch + windows-1252 decode. Throws FetchBlockedError on non-2xx. */
-export async function plainFetchHtml(url: string): Promise<string> {
-  const res = await fetch(url, { headers: BROWSER_HEADERS, redirect: "follow" });
+export async function plainFetchHtml(url: string, timeoutMs: number = DEFAULT_FETCH_TIMEOUT_MS): Promise<string> {
+  const res = await fetch(url, {
+    headers: BROWSER_HEADERS,
+    redirect: "follow",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   if (!res.ok) throw new FetchBlockedError(res.status, url);
   return decodeWindows1252(await res.arrayBuffer());
 }

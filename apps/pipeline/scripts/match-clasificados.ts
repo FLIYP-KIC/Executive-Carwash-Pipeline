@@ -22,7 +22,7 @@ const { sql, eq } = await import("drizzle-orm");
 const { db } = await import("@cw/db");
 const { listings } = await import("@cw/db/schema");
 const { GeocodingClient } = await import("../src/adapters/geocoding-client.js");
-const { scoreMatch } = await import("../src/shared/listing-matcher.js");
+const { scoreMatch, extractCoords, isGeocodeMissFresh } = await import("../src/shared/listing-matcher.js");
 
 const apiKey = process.env.GOOGLE_PLACES_API_KEY ?? process.env.GOOGLE_API_KEY_BACKUP;
 if (!apiKey) {
@@ -37,6 +37,7 @@ const unmatched = await db
     address: listings.listingAddress,
     area: listings.areaM2Listed,
     title: listings.listingTitle,
+    raw: listings.raw,
   })
   .from(listings)
   .where(
@@ -47,8 +48,17 @@ console.error(`Unmatched 'clasificados' listings with an address: ${unmatched.le
 
 let matched = 0;
 for (const l of unmatched) {
-  if (!l.address) continue;
-  const point = await geo.geocode(l.address);
+  const now = new Date();
+  if (isGeocodeMissFresh(l.raw, now)) {
+    console.error(`  fresh miss stamp, skipped | ${l.title ?? l.address}`);
+    continue;
+  }
+  let point = extractCoords(l.raw);
+  const usedCoords = point !== null;
+  if (!point) {
+    if (!l.address) continue;
+    point = await geo.geocode(l.address);
+  }
   if (!point) {
     console.error(`  no geocode  | ${l.title ?? l.address}`);
     continue;
@@ -76,7 +86,7 @@ for (const l of unmatched) {
     .set({ matchedCatastro: n.catastro, matchConfidence: confidence.toFixed(2) })
     .where(eq(listings.id, l.id));
   matched++;
-  console.error(`  MATCHED → ${n.catastro} (${Math.round(n.dist_m)}m, conf ${confidence}) | ${l.title ?? l.address}`);
+  console.error(`  MATCHED → ${n.catastro} (${Math.round(n.dist_m)}m, conf ${confidence}${usedCoords ? ", via coords" : ""}) | ${l.title ?? l.address}`);
 }
 
 console.error(`\nMatched ${matched} of ${unmatched.length} clasificados listings to a parcel.`);

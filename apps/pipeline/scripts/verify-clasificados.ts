@@ -31,19 +31,23 @@ const VERIFY_MAX_DETAIL = 8; // small, quick verify
 const existing = await db
   .selectDistinct({ sourceId: listings.sourceId })
   .from(listings)
-  .where(sql`${listings.source} = 'clasificados'`);
-const knownIds = new Set(existing.map((r) => r.sourceId));
-console.error(`Existing clasificados ids: ${knownIds.size}`);
+  .where(
+    sql`${listings.source} = 'clasificados' AND jsonb_exists(${listings.raw}, 'detailFetchedAt')`
+  );
+const knownDetailIds = new Set(existing.map((r) => r.sourceId));
+console.error(`Already detail-enriched clasificados ids: ${knownDetailIds.size}`);
 
 const adapter = new ClasificadosAdapter(defaultClasificadosFetcher(), undefined, (url, err) =>
   console.error(`clasificados: fetch failed, skipping: ${url}`, err)
 );
 const rows = await adapter.fetchListings({
-  knownIds,
+  knownDetailIds,
   maxDetailFetches: VERIFY_MAX_DETAIL,
   maxPages: CLASIFICADOS_MAX_PAGES,
 });
-console.error(`Enriched ${rows.length} new listings.`);
+const enriched = rows.filter((r) => (r.raw as Record<string, unknown>).detailFetchedAt).length;
+const withCoords = rows.filter((r) => (r.raw as Record<string, unknown>).lat != null).length;
+console.error(`Ingested ${rows.length} card rows (${enriched} detail-enriched, ${withCoords} with coordinates).`);
 
 const now = new Date();
 let upserted = 0;
@@ -75,7 +79,7 @@ for (const r of rows) {
         areaM2Listed: r.areaM2Listed?.toString(),
         brokerName: r.brokerName,
         listingStatus: r.listingStatus,
-        raw: r.raw,
+        raw: sql`${listings.raw} || ${JSON.stringify(r.raw)}::jsonb`,
         lastSeenAt: now,
       },
     });
