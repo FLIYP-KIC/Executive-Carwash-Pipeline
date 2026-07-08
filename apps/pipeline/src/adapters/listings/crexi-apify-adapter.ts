@@ -71,12 +71,19 @@ export const CREXI_PR_INPUT: Record<string, unknown> = {
 
 // Slow actor: give the run a generous timeout (seconds) under scrape.crexi-apify's
 // maxDuration (1800s). ~30 items × ~30s ≈ 15 min < 1500s.
-export const CREXI_RUN_OPTIONS = { timeout: 1500, memory: 4096 };
+//
+// maxTotalChargeUsd caps this pay-per-event actor's spend at our $5 monthly
+// budget. Apify also refuses to START a pay-per-event run whose max charge
+// exceeds the account's remaining monthly limit ($5 on the free plan), so an
+// uncapped run (the actor default is $8) is rejected pre-start — the leading
+// explanation for why no Apify run was created for the 2026-07-05 cron attempt.
+// Expected real cost is ~$1.20 (30 items × ~$0.04), well under the cap.
+export const CREXI_RUN_OPTIONS = { timeout: 1500, memory: 4096, maxTotalChargeUsd: 5 };
 
 type RunActorItems = (
   actorId: string,
   input: Record<string, unknown>,
-  options?: { timeout?: number; memory?: number }
+  options?: { timeout?: number; memory?: number; maxTotalChargeUsd?: number }
 ) => Promise<unknown[]>;
 
 export class CrexiApifyAdapter {

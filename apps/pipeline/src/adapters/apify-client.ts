@@ -8,7 +8,7 @@ import { ApifyClient, type ActorRun } from "apify-client";
 export async function runActorItems(
   actorId: string,
   input: Record<string, unknown>,
-  options?: { timeout?: number; memory?: number }
+  options?: { timeout?: number; memory?: number; maxTotalChargeUsd?: number }
 ): Promise<unknown[]> {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new Error("APIFY_TOKEN is not configured");
