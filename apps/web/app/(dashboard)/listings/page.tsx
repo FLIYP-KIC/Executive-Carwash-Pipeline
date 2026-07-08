@@ -17,7 +17,7 @@ export default async function ListingsPage() {
     supabase
       .from("listings")
       .select(
-        "id, source, listing_title, listing_address, asking_price, matched_catastro, source_url, listing_status"
+        "id, source, listing_title, listing_address, asking_price, matched_catastro, match_confidence, broker_name, broker_phone, source_url, listing_status"
       )
       .order("first_seen_at", { ascending: false })
       .limit(200),
@@ -46,8 +46,8 @@ export default async function ListingsPage() {
         Listings &amp; Auctions
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Market feed. Sources are currently blocked by anti-bot defenses (see runbook §11), so these
-        populate once a source is unblocked.
+        Market feed scraped weekly by the pipeline (Crexi, Clasificados) and matched to parcels
+        where the evidence supports it.
       </p>
 
       <Tabs defaultValue="listings" className="mt-6">
@@ -67,6 +67,8 @@ export default async function ListingsPage() {
                   <TableHead>Title</TableHead>
                   <TableHead>Asking</TableHead>
                   <TableHead>Parcel</TableHead>
+                  <TableHead>Conf.</TableHead>
+                  <TableHead>Broker</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -86,6 +88,19 @@ export default async function ListingsPage() {
                     </TableCell>
                     <TableCell>{money(l.asking_price)}</TableCell>
                     <TableCell>{parcelLink(l.matched_catastro)}</TableCell>
+                    <TableCell>
+                      {l.match_confidence == null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        `${Math.round(Number(l.match_confidence) * 100)}%`
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-[12rem] truncate">
+                      {l.broker_name ?? <span className="text-muted-foreground">—</span>}
+                      {l.broker_phone ? (
+                        <span className="text-muted-foreground"> {l.broker_phone}</span>
+                      ) : null}
+                    </TableCell>
                     <TableCell>
                       <Badge variant="secondary">{l.listing_status}</Badge>
                     </TableCell>
