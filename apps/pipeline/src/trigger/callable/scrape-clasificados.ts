@@ -10,11 +10,17 @@ import {
 } from "../../adapters/listings/clasificados-adapter";
 import { slowRetry } from "../retry-policies";
 
+// Upsert phase gets the ~120s tail of the 600s budget after the 480s fetch
+// deadline. Warn well before that so budget drift shows up in Trigger.dev logs
+// while it is still headroom, not once the run has already timed out.
+const UPSERT_PHASE_WARN_MS = 90_000;
+
 export const scrapeClasificados = task({
   id: "scrape.clasificados",
   retry: slowRetry,
   maxDuration: 600, // 10-min budget: fetches stop at the 8-min deadlineAt below; rest covers the ~1,117 sequential upserts
   run: async () => {
+    const fetchStartedAt = Date.now();
     // Only ids already detail-enriched are skipped by the detail pass; every
     // enumerated card still refreshes weekly (price/address/lastSeenAt).
     const existing = await db
@@ -35,8 +41,10 @@ export const scrapeClasificados = task({
       maxPages: CLASIFICADOS_MAX_PAGES,
       deadlineAt: Date.now() + 480_000, // 8 min of the 10-min budget; rest for upserts
     });
+    const fetchMs = Date.now() - fetchStartedAt;
     logger.log(`clasificados: ${rows.length} listings ingested (cards + bounded enrichment)`);
 
+    const upsertStartedAt = Date.now();
     const now = new Date();
     let upserted = 0;
     for (const r of rows) {
@@ -74,6 +82,15 @@ export const scrapeClasificados = task({
         });
       upserted++;
     }
-    return { source: "clasificados", upserted };
+    const upsertMs = Date.now() - upsertStartedAt;
+
+    logger.log("clasificados: phase timing", { fetchMs, upsertMs, upserted, rows: rows.length });
+    if (upsertMs > UPSERT_PHASE_WARN_MS) {
+      logger.warn(
+        `clasificados: upsert phase ${upsertMs}ms for ${upserted} rows exceeded ${UPSERT_PHASE_WARN_MS}ms — approaching the maxDuration tail`,
+        { fetchMs, upsertMs, upserted }
+      );
+    }
+    return { source: "clasificados", upserted, fetchMs, upsertMs };
   },
 });

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -40,5 +41,14 @@ export const listings = pgTable(
     catastroIdx: index("listings_catastro_idx").on(t.matchedCatastro),
     priceIdx: index("listings_price_idx").on(t.askingPrice),
     sourceUnique: unique("listings_source_unique").on(t.source, t.sourceId),
+    // Partial indexes for the weekly listings jobs' jsonb-predicate scans (see
+    // drizzle/0008_listings_jsonb_predicate_indexes.sql). The jsonb_exists()
+    // predicate must match the query's function form, not the `?` operator form.
+    detailEnrichedIdx: index("listings_clasificados_detail_idx")
+      .on(t.source, t.sourceId)
+      .where(sql`jsonb_exists(${t.raw}, 'detailFetchedAt')`),
+    unmatchedActiveIdx: index("listings_unmatched_active_idx")
+      .on(t.listingStatus)
+      .where(sql`${t.matchedCatastro} IS NULL`),
   })
 );
