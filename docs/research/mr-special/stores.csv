@@ -1,0 +1,18 @@
+store_id,store_name,municipio,address_official,phone,is_store,lat,lon,catastro,owner_of_record,owned_by_sa_properties,ownership_source,ownership_as_of,lot_area_m2,lot_area_acres,building_footprint_sqft,footprint_source,reported_store_sqft,reported_sqft_source,confidence,notes
+MS-01,Aguada,Aguada,"4 Ave Nativo Alers, Aguada, PR 00602",787-868-2230,true,,,,,unknown,,,,,,,,,,
+MS-02,Añasco,Añasco,"Carr 402 Km 0.8, Barrio Las Marías, Añasco, PR 00610",787-826-2177,true,,,,,unknown,,,,,,,,,,
+MS-03,Cabo Rojo,Cabo Rojo,"Carr. 100 Km 6.7, Cabo Rojo, PR 00623",787-851-1334,true,,,,,unknown,,,,,,,,,,"Check vs Finca 345 Bo. Bajura (5,074.4 m2) sold by S.A. Properties to Jamar's Properties LLC 2024-02-13 per 3:25-cv-01475 ECF 1 ¶59. 1.25 ac is small for a supermarket, so likely a different lot."
+MS-04,Hormigueros,Hormigueros,"Bo. Lavadero Carr. #2 Km 167.4, Hormigueros, PR 00660",787-849-2340,true,,,,,unknown,,,,,,,,,,Remodeled (2025 press)
+MS-05,Isabela,Isabela,"Carr. 112 Km 0.8, Bo. Mora, Isabela, PR 00662",787-830-1275,true,,,,,unknown,,,,,,,,,,
+MS-06,Lajas,Lajas,"Carr. 315 Km 1.0, Ave. Flamboyanes Interior, Int. Ave. 65 de Infantería, Lajas, PR 00667",787-899-2400,true,,,,,unknown,,,,,,,,,,
+MS-07,Lares,Lares,"Carr. 111 Ave. Los Patriotas Km 1.0, Lares, PR 00669",787-897-2656,true,,,,,unknown,,,,,,,,,,Remodeled (2025 press)
+MS-08,Mayagüez Carr. #2,Mayagüez,"Carr. #2 Km 159.3, Bo. Guanajibo, Mayagüez, PR 00680",787-832-3298,true,,,,,unknown,,,,,,,,,,"Possibly the ex-Toys R Us site bought for $8M in 2019 (El Nuevo Día) — unverified"
+MS-09,Mayagüez (Balboa),Mayagüez,"Calle Balboa Esq. Manuel Cintrón, Mayagüez, PR 00680",787-834-0245,true,,,,,unknown,,,,,,,,,,
+MS-10,Moca,Moca,"Carr. 111 Km 4.4, Moca, PR 00676",787-877-4225,true,,,,,unknown,,,,,,,,,,Remodeled (2025 press)
+MS-11,Sabana Grande,Sabana Grande,"Carr. 121 Km 216.1, Bo. Machuchal, Sabana Grande, PR 00637",787-873-0680,true,,,,,unknown,,,,,,,,,,
+MS-12,San Germán,San Germán,"Carr. 362 Km 0.5, Bo. Guamá, San Germán, PR 00683",787-892-1098,true,,,,,unknown,,,,,,60000,"El Nuevo Día / WAPA 2024-04-25: 'más de 60 mil pies cuadrados', largest of 16 stores",medium,"Relocated 2024 ($28M); outparcels under design (Klein Engineering)"
+MS-13,San Sebastián,San Sebastián,"Carr. 111 Km 22.10, Ave. Emérito Estrada, Bo. Piedras Blancas, San Sebastián, PR 00685",787-896-2521,true,,,,,unknown,,,,,,,,,,
+MS-14,Vega Alta,Vega Alta,"Carr. #2 Km 30.2, Bo. Espinosa, Vega Alta, PR 00692",787-883-2060,true,,,,,unknown,,,,,,,,,,Remodel/expansion planned (Mar 2025 press)
+MS-15,Yauco (Barbosa),Yauco,"Calle Barbosa Esq. Planta, Yauco, PR 00698",787-856-3210,true,,,,,unknown,,,,,,,,,,
+MS-16,Yauco Plaza,Yauco,"629 Yauco Plaza II, Yauco, PR 00698-4448",787-267-2100,true,,,,,unknown,,,,,,,,,,In-mall unit — likely leased; footprint will merge with neighbors
+MS-HQ,Oficina Central / Almacén Central,Mayagüez,"Carr 114, 620 Ave. Santa Teresa Jornet, Mayagüez, PR 00682",787-834-2695,false,,,,,unknown,,,,,,,45000,"El Vocero 2018-10-01: new refrigerated warehouse ~45,000 sq ft (warehouse addition only)",low,Not a store; S.A. Properties registered address
