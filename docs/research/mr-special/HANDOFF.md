@@ -24,6 +24,9 @@ search. We only reuse some pipeline code.
 - Never fill a number or an ownership answer without a source. Leave it blank or `unknown`, with a
   note, rather than guess.
 - Commit and push reviewed results to the branch as you go.
+- You own PR #11 now; the cloud session has stopped watching it. After each push, check CI with
+  `gh pr checks 11 --watch` or on GitHub, and fix any failure before moving on. Run
+  `pnpm --filter @cw/pipeline typecheck` before pushing changes to the script.
 
 **Read first**
 - `docs/superpowers/plans/2026-10-19-mr-special-store-inventory.md`: full plan, decisions,
