@@ -29,6 +29,9 @@ import { OsmAdapter, type OsmBuildingRow } from "../../src/adapters/osm-adapter.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../../../..");
 config({ path: resolve(ROOT, ".env") });
+// A gitignored .env.local overrides .env, so a working GOOGLE_PLACES_API_KEY can be
+// staged there without touching the shared .env (missing file is ignored).
+config({ path: resolve(ROOT, ".env.local"), override: true });
 
 const STORES_CSV = resolve(ROOT, "docs/research/mr-special/stores.csv");
 const OUT_CSV = resolve(ROOT, "docs/research/mr-special/building-sizes.csv");
