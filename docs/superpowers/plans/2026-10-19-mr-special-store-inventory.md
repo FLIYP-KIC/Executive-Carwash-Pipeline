@@ -4,7 +4,12 @@
 > **Goal:** One table of every Mr. Special supermarket in Puerto Rico with street address,
 > whether the land is owned by **S.A. Properties, Inc.**, lot size, and store (building) size.
 > **Seed table:** [`docs/research/mr-special/stores.csv`](../../research/mr-special/stores.csv)
-> **Status:** Plan + seed roster. No pipeline code changed yet.
+> **Measuring script:** [`apps/pipeline/scripts/mr-special/building-sizes.ts`](../../../apps/pipeline/scripts/mr-special/building-sizes.ts)
+> **Status:** Roster done; measuring script written and tested offline; first live run happens on the Mac.
+>
+> **Scope (decided 2026-10-20):** a stand-alone research task, separate from the car-wash site
+> search. It reuses pipeline adapters read-only and writes only files under `docs/research/mr-special/`.
+> Nothing here writes to Supabase, deploys to Trigger.dev, or changes Vercel/dashboard code.
 
 Confidence tags used below: **[Certain]** = read it in a primary source,
 **[Likely]** = strong inference, **[Guessing]** = filling a gap, must verify.
@@ -35,7 +40,8 @@ Confidence tags used below: **[Certain]** = read it in a primary source,
      neighboring tenants. [Likely]
    - **Sales floor**, typically about 65–75% of GBA. [Guessing — industry rule of thumb; no PR-specific source]
 
-   **Default for this table: GBA, labeled by source tier.** Change this only on purpose.
+   **Decision (2026-10-20): store size = total building area of the grocery store itself**,
+   labeled by source (published figure vs. measured footprint).
 4. **This cloud session cannot run the pipeline adapters.** [Certain] The container's network
    policy blocks `sige.pr.gov`, `overpass-api.de`, `catastro.crimpr.net`, `portal.crim360.com`,
    `api.apify.com`, `govinfo.gov`, `courtlistener.com` and `poderjudicial.pr`. There is also no `.env`.
@@ -78,16 +84,33 @@ Development, or an individual Alonso heir). This distinction matters during the 
   - Vega Alta is slated for a remodel or expansion (Mar 2025 press). Is it relocating?
   - Two Yauco stores: Barbosa (downtown) and Yauco Plaza II (in a shopping center, so probably leased). [Likely]
 
-### Phase 2 — Parcel match + lot size (reuse pipeline adapters)
-- [ ] Add `MiprAdapter.fetchParcelsAtPoint(lon, lat)` using the `geometryFilter` that
-  `ArcGISClient` already supports, with **no zoning filter**. Returns `num_catast` + `SHAPE.STArea()`.
-- [ ] Supermarkets often sit on **assembled parcels**. Query the parcels that intersect a
-  ~120 m buffer, then keep the ones covered by the building and parking field (QA on the Esri imagery
-  the dashboard already uses).
-- [ ] Write the results as a one-off operator script `apps/pipeline/scripts/mr-special-inventory.ts`
-  (same pattern as `match-crexi.ts`). **No Trigger.dev task, no new table.** Sixteen rows do not
-  need scheduled infrastructure.
-- Runs on: Mac (`.env`), or cloud after `sige.pr.gov` is allow-listed.
+### Phase 2 — Measuring script (building area + lot) ✅ written, ⏳ live run on the Mac
+One script does Phases 1–2 and the measured half of Phase 4. It does not change any existing
+pipeline code; it reuses `ArcGISClient` and `OsmAdapter` as they are.
+
+```bash
+# from the repo root on the Mac (needs GOOGLE_PLACES_API_KEY in the root .env)
+pnpm --filter @cw/scraper exec tsx "$PWD/apps/pipeline/scripts/mr-special/building-sizes.ts"
+# one store only: append --only=MS-12
+```
+
+For each store it:
+1. finds the store pin with Google Places **Text Search**, skipping results whose name lacks
+   "Special" and preferring ones in the right town;
+2. fetches OSM building footprints within 250 m and picks the store building: an OSM building named
+   "Mr. Special" if there is one, else the building under the pin, else the largest building within
+   75 m (that last case is flagged `check_building_match`);
+3. asks the MIPR parcel layer for the parcel under the building's centroid (`lot_main_*`) and every
+   parcel the footprint touches (`lot_all_*`). The MIPR layer splits parcels by zoning district, so
+   the script sums all pieces of each catastro.
+
+Outputs: `docs/research/mr-special/building-sizes.csv`, plus `building-sizes.geojson`. Open the
+GeoJSON on geojson.io and confirm every outline is the store and not a neighboring building.
+
+Tested offline on 2026-10-20 with stubbed APIs. Covered: the pin inside the building, the pin
+outside it, a town mismatch, no Places match, and a parcel split across zoning pieces.
+Area math matches pyproj's WGS84 geodesic area to within 0.01% (5,981 m² vs 5,980.89 m²
+on the test footprint).
 
 ### Phase 3 — Ownership (`owned_by_sa_properties`)
 Work from the **owner side**, not the store side, because it also finds S.A. Properties parcels that
@@ -118,8 +141,10 @@ are not stores (outparcels, the warehouse, sold lots).
 ### Phase 4 — Store size
 Fill both size columns. Never substitute one for the other silently.
 
-1. **Reported GBA:** run an Exa agent over news, permit filings (OGPe / Single Business Portal),
-   and architect/engineer project pages (e.g. Klein Engineering — San Germán) for each store.
+1. **Reported GBA:** ✅ searched 2026-10-20 (Exa agent over PR news, permit filings and
+   architect/engineer portfolios). **Only San Germán has a published figure: 60,000 sq ft**
+   (El Nuevo Día, 2024-04-25, total store after relocation). Nothing explicit turned up for the
+   other 15 stores, so measured footprints are the main source.
 2. **Measured footprint:** use Regrid matched-building sqft for the store parcel, or
    `OsmAdapter.fetchBuildings()` over a small bbox around each store, which works island-wide and is
    not limited to the 10 configured municipios. Pick the store polygon by containment of the Places point.
@@ -127,11 +152,9 @@ Fill both size columns. Never substitute one for the other silently.
    polygon, a mezzanine, or an outdated footprint; check imagery and set `confidence`.
 
 ### Phase 5 — Deliverable
-- `docs/research/mr-special/stores.csv` (source of truth, in git), plus a short findings note.
-- Promote it to a Supabase table or dashboard page **only if** the table turns out to be useful for
-  site selection. If the real goal is outparcel or pad-site sourcing (a common express-car-wash play on
-  grocery-anchored sites), add `excess_land_m2 = lot − footprint − parking` and match it against
-  `parcels`.
+- `docs/research/mr-special/stores.csv` (source of truth, in git), with the reviewed script results
+  merged in, plus a short findings note.
+- Stays as files. No Supabase table, dashboard page or car-wash scoring hook-up (decided 2026-10-20).
 
 ---
 
@@ -148,11 +171,10 @@ Fill both size columns. Never substitute one for the other silently.
 | Title confirmation | ❌ | Registro de la Propiedad (Karibe) subscription; only needed for disputed parcels |
 
 ### Actions for the operator (Brad / Brent)
-1. Choose one of: **(a)** add `sige.pr.gov`, `overpass-api.de`, `places.googleapis.com`,
-   `maps.googleapis.com`, `api.regrid.com` and `dts.poderjudicial.pr` to the cloud environment's
-   *Allowed domains* and put the needed keys in environment secrets, or **(b)** run Phases 2–4
-   scripts on the Mac.
-2. Get **Regrid** API access (trial or plan) *or* register **MI CRIM**. Either one unblocks ownership.
+1. ✅ Decided: run on the Mac. Run the Phase 2 command above, then send back
+   `building-sizes.csv` and `building-sizes.geojson` for review and merging.
+2. Get **Regrid** API access (trial or plan) *or* register **MI CRIM**. Either one unblocks the
+   ownership column, which the script does not cover.
 3. Optional: connect the **CourtListener** connector in claude.ai, and create a **PACER** account for
    Exhibit G and the ECF 71 exhibits.
-4. Decide: is "store size" GBA (default) or sales floor?
+4. ✅ Decided: store size = total building area of the grocery store itself.
